@@ -70,6 +70,8 @@ class Directory:
             if len(self.heads)!=5 or len(taken)!=len(set(taken)) or any(not 0<=j<76 or self.people[j].team!=self.team for j in taken):
                 raise ValueError('Responsabili non validi')
             self.changes=list(data or [])
+        import meccanici
+        meccanici.sync(a)
         self.sync(a)
 
     def valid(self,i,k):
@@ -85,7 +87,7 @@ class Directory:
 
     def sync(self,a):
         for k,i in enumerate(self.heads):
-            n,cost=self.base[a.team][k][:2]
+            n,cost=a.finance.staff[a.team][k][:2]
             p=self.people[i] if i is not None else None
             a.finance.staff[a.team][k]=(n,cost,p.name if p else '',p.annual if p else 0)
         a.mail.items=[m for m in a.mail.items if not m.key.startswith('tech-')]

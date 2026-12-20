@@ -252,3 +252,6 @@ def staff_market(seed,managed,rows):
     if len(rows)!=76 or not _staff340(seed,managed,data,out):
         raise ValueError('Mercato ingegneri')
     return [out[i:i+4] for i in range(0,len(out),4)]
+
+interested_mechanics=bind('interessati341',I,I,I,I,I,I,I)
+mechanic_average=bind('media341',I,I,I,I,I)

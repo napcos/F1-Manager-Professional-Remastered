@@ -43,6 +43,7 @@ check: all check-native
 	python test_annata.py "$(ISO)"
 	python test_rivali.py "$(ISO)"
 	python test_risultati.py "$(ISO)"
+	python test_meccanici.py "$(ISO)"
 	python test_mercato_tecnici.py "$(ISO)"
 	python test_staff339.py "$(ISO)"
 	python test_ricambio.py "$(ISO)"
@@ -81,7 +82,7 @@ release: all import-assets launcher.cpp storage.cpp costs.cpp personnel.cpp moto
 	(cd "$$tmp" && zip -q -r payload.zip data ambienti VERSION *.pyc && cat payload.zip >>F1man && mv F1man game.zip && zip -q -A game.zip && mv game.zip F1man && chmod +x F1man); \
 	"$$tmp/F1man" --test; mv "$$tmp/F1man" dist/F1man
 
-MODULES := mercato_tecnici risultati ricambio annata assets native cash production balance pilot career classic contracts desk detail economy effects engineers finance forniture hd market messages notes offices season standalone window workshop tecnica prove weekend partenza treni sinistri
+MODULES := meccanici mercato_tecnici risultati ricambio annata assets native cash production balance pilot career classic contracts desk detail economy effects engineers finance forniture hd market messages notes offices season standalone window workshop tecnica prove weekend partenza treni sinistri
 .PHONY: import-assets check-native
 import-assets: gallery f1man
 	@test -f "$(ISO)" || { echo "Indica la ISO con make ISO=/percorso/F1_PRO.iso"; exit 1; }

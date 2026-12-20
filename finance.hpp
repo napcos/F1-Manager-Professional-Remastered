@@ -59,6 +59,9 @@ void export_finance(Disc& disc){
   for(unsigned char c:res.substr(base+20,2500))cout<<hex[c>>4]<<hex[c&15];
   cout<<'\n';
  }
+ cout<<"L\t"<<le(exe,data+0xca08);
+ for(int j=1;j<=12;j++)cout<<"\t"<<le(exe,data+0xca08+j*4);
+ cout<<"\n";
  for(size_t i=0;i<19;++i){
   auto p=i*1212;
   int buildings=0;
@@ -71,6 +74,8 @@ void export_finance(Disc& disc){
    size_t n=0,total=0,bonus=0;
    for(size_t rank=0;rank<5;rank++){
     auto q=p+840+72*dep+12*rank;
+    cout<<"G\t"<<le(teams,q)<<"\t"<<le(teams,q+4)<<"\t"<<le(teams,q+8)
+        <<"\t"<<le(exe,page+0xc6726+4*(5*dep+rank))<<"\n";
     n+=le(teams,q); total+=le(teams,q)*le(teams,q+4);
     bonus+=le(teams,q)*le(teams,q+8);
    }

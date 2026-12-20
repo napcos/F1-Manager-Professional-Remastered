@@ -22,10 +22,13 @@ class Finance:
         self.engineers=[]
         self.engineer_terms=[]
         self.mechanic_rates=[]
+        self.grades=[]
         records=iter(native.people(raw,False))
         for line in raw.decode('cp850').splitlines():
             kind,*fields=line.split('\t')
             if kind=='I':self.engineer_terms.append(tuple(map(int,fields)))
+            if kind=='G':self.grades.append(tuple(map(int,fields)))
+            if kind=='L':self.crew_levels=list(map(int,fields))
             if kind=='K':self.mechanic_rates.append(int(fields[0]))
             if kind=='N':self.names.append(fields[0])
             if kind=='A':self.ads=list(map(int,fields))
@@ -53,7 +56,7 @@ class Finance:
                 n,cost,who,pay=fields
                 self.staff[-1].append((int(n),int(cost),who,int(pay)))
         self.initial_levels=self.levels.copy()
-        if len(self.engineer_terms)!=76 or len(self.mechanic_rates)!=95:raise ValueError("Dati premi personale")
+        if len(self.grades)!=475 or len(self.engineer_terms)!=76 or len(self.mechanic_rates)!=95:raise ValueError("Dati premi personale")
         if len(self.rates)!=9 or len(self.workforce)!=19 or len(self.engineers)!=76 or len(self.sponsors)!=85 or len(self.staff)!=19 or len(self.table)!=5:
             raise ValueError('Archivio economico incompleto')
         self.reset()
@@ -210,6 +213,9 @@ def draw_finance(app,btn,txt,d,rect,out):
         btn(1010,697,328,48,'Fornitori','suppliers')
         txt(766,718,f.sponsors[f.planned][0] if f.planned is not None else '',18,width=232)
     elif app.screen=='staff':
+        if app.crew_edit is not None:
+            import meccanici
+            return meccanici.draw(app,btn,txt,box)
         box(62,254,1314,420)
         for x,label in [(82,'Reparto'),(333,'Ingegnere'),(711,'Quota ing.'),(949,'Meccanici'),(1158,'Quota reparto')]:
             txt(x,293,label,19,'#ffb545')
@@ -219,7 +225,7 @@ def draw_finance(app,btn,txt,d,rect,out):
             txt(82,y,['Progettazione','Produzione','Aerodinamica','Assemblaggio','Gara'][k],19)
             btn(320,y-23,356,46,who or 'Posto vacante','engineers',k,False,18)
             txt(711,y,money(pay//12),19)
-            txt(994,y,str(n),20,anchor='mm')
+            btn(926,y-23,189,46,str(n)+'  •  Gestisci','crew_open',k,False,17)
             txt(1158,y,money(cost//12),19)
         btn(62,702,348,51,'Elenco ingegneri','engineers',-1)
         level,count=app.engineers.pit_staff(app)

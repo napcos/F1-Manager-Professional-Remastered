@@ -25,7 +25,7 @@ MAPS=(
   13:('Sviluppo',('department_link',1),(1024, 383, 1100, 513)),
   14:('Fabbrica',('factory',0),(1171, 349, 1355, 538))})
 HELP={
- 'Meccanici':'Consulta organico e costi dei cinque reparti.',
+ 'Meccanici':'Gestisci organico, stipendi e premi dei cinque reparti.',
  'Ingegneri':'Consulta gli ingegneri assegnati e gli stipendi.',
  'Calendario':'Consulta le date dei Gran Premi e fai avanzare la stagione.',
  'Note':'Apri il taccuino per scrivere o leggere gli appunti.',

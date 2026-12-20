@@ -1,6 +1,16 @@
 # F1-Manager-Professional-Remastered
 A rebuilt HD of a legendary manager F1 game
 
+# F1man 0.3.41 • Mercato dei meccanici
+
+Ricompila con `make -j3 release ISO=/percorso/F1_PRO.iso` per importare anche le fasce di qualifica. Conserva una copia dei salvataggi prima della migrazione.
+
+In Organizzazione apri Meccanici e scegli Gestisci nel reparto desiderato. Seleziona una delle cinque qualifiche e imposta stipendio e premio. Con il pulsante + delle assunzioni aumenti la richiesta, con − sotto lo zero passi ai licenziamenti. OK conferma la variazione. Annulla, un cambio di qualifica o un cambio di reparto scartano la bozza. Per ogni qualifica lo stipendio e il premio risultano dalla media ponderata tra vecchi e nuovi addetti. La sola modifica dell’offerta non cambia le paghe.
+
+I dati iniziali provengono da TEAMS.DAT. F1.EXE fornisce i salari di riferimento a C6726 e i livelli di interesse a CA08 nella sezione dati. L’interesse dipende da reparto, stelle, livello della squadra, stipendio e disponibilità. Il mercato si aggiorna al cambio del mese, anche quando si saltano più mesi. Le routine di riferimento sono 4C030, 34934, C678A, C826A e CA195–CA3D8. La sequenza casuale locale può differire da quella DOS. Il manuale parla di un premio mondiale, mentre la routine 8BF50–8BF8D applica il premio ai punti ottenuti in gara. Il gioco segue questa seconda regola.
+
+Il costo mensile e i premi riguardano tutti e cinque i reparti. La produzione usa il nuovo organico nei preventivi successivi. La squadra di gara aggiorna la penalità ai box sotto i 16 addetti. Restano da integrare la crescita delle qualifiche, le strutture e gli effetti completi su progettazione, aerodinamica e affidabilità.
+
 # F1man 0.3.40 • Mercato degli ingegneri
 
 Compila con `make -j3 release ISO=/percorso/F1_PRO.iso` e avvia `./dist/F1man`. Conserva una copia dei salvataggi prima della migrazione.

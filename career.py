@@ -7,6 +7,7 @@ from pathlib import Path
 from PIL import Image,ImageDraw,ImageOps
 from offices import Offices
 from desk import Desk
+import meccanici
 import contracts,market,engineers,pilot,mercato_tecnici
 from messages import Mail,draw_mail
 from season import Season,draw_calendar,office_clock,race_alert
@@ -86,6 +87,9 @@ class Career(Offices):
         state={'cash':self.cash.snapshot(),'staff_changes':self.engineers.changes,'market':self.market.history,'renewals':self.contracts.signed,'version':VERSION,'team':self.team,'pair':self.pair,'production':self.production,'forecast':self.forecast,'date':self.season.today.isoformat(),'read_mail':sorted(self.mail.read)}
         state["manufacturing"]=production.snapshot(self)
         if self.debuts:state["debuts"]=self.debuts
+        if self.crew_changed:
+            meccanici.refresh(self)
+            state['mechanics']=dict(month=self.crew_month,rows=self.crew)
         if self.engineers.modified:state["technical_market"]=mercato_tecnici.snapshot(self.engineers)
         if self.progress:state["progress"]=self.progress
         if self.rookies:state["rookies"]=self.rookies
@@ -134,6 +138,7 @@ class Career(Offices):
             self.path=directory/'carriera.json'
             self.pair=self.pairs[self.team].copy()
             self.cash=cash.Cash(self)
+            meccanici.restore(self,None)
             self.engineers.reset(self)
             self.market=market.Market(self)
             self.mail.update_contracts(self)
@@ -159,6 +164,7 @@ class Career(Offices):
             ricambio.evolve(self)
             forniture.restore(self,data)
             self.cash=cash.Cash(self,data.get("cash"))
+            meccanici.restore(self,data.get('mechanics'))
             self.engineers.reset(self,data.get('staff_changes'),data.get('technical_market'))
             mercato_tecnici.events(self.engineers,self)
             self.contracts.load(self,data.get('renewals'))
@@ -287,6 +293,9 @@ class Career(Offices):
             self.action('close_dialog',0)
             return True
         self.desk.reset()
+        if self.screen=='staff' and self.crew_edit is not None:
+            self.crew_edit=None
+            return True
         if self.screen=='engineers':
             if self.engineers.offer is not None:self.engineers.offer=None
             elif self.engineers.target is not None:self.engineers.target=None
@@ -414,6 +423,9 @@ class Career(Offices):
         if cmd in ('phone','help_object','close_dialog'):
             self.desk.dialog=(n if cmd=='help_object' else None if cmd=='close_dialog' else cmd)
             return
+        if not self.editing and self.screen=='staff' and cmd.startswith('crew_'):
+            return meccanici.action(self,cmd,n)
+        if cmd in ('staff','ledger','bank','sponsors','office'):self.crew_edit=None
         if not self.editing and self.screen=='engineers':
             self.engineers.action(self,cmd,n)
             return
