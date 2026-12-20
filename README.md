@@ -4,6 +4,27 @@ F1man è un progetto in sviluppo per riportare il gestionale **F1 Manager Profes
 
 Il progetto combina C++17 e Python 3. Durante la compilazione importa i dati e le risorse dalla **ISO dell’edizione italiana originale**, che devi fornire tu. L’immagine del disco non è inclusa nel repository.
 
+## Stato del progetto · 0.3.42
+
+Il completamento complessivo è stimato al **45%** rispetto all’obiettivo della versione 1.0. La stima tiene conto delle funzioni giocabili, della loro integrazione nella carriera e della fedeltà all’originale.
+
+| Area | Completamento stimato | Cosa resta da fare |
+|---|---:|---|
+| Compilazione Linux e importazione dalla ISO | 90% | Verificare la compilazione sulle distribuzioni elencate sotto. |
+| Carriera, calendario e salvataggi | 80% | Completare l’archivio storico e verificare gli spareggi in campionato. |
+| Piloti, ingegneri e meccanici | 70% | Affinare le trattative salariali e verificare la progressione dei meccanici. |
+| Sviluppo, fabbrica e magazzino | 70% | Completare la galleria del vento e gli effetti delle strutture sui reparti. |
+| Weekend di gara e simulazione in pista | 60% | Integrare la telemetria, ampliare gli ordini in gara e verificare i guasti. |
+| Interfaccia widescreen e uffici | 50% | Completare i menu, le aree interattive e gli sfondi. |
+| Economia, sponsor e fornitori | 40% | Integrare prestiti, merchandising, costruzioni e costi delle forniture. |
+| Intelligenza artificiale delle scuderie | 40% | Collegare lo sviluppo tecnico dei rivali a bilanci e strategie pluriennali. |
+| Migrazione a C++ | 40% | Trasferire le funzioni ancora in Python ed eliminare la dipendenza dall’interprete. |
+| Grafica 3D | 0% | Realizzare la visualizzazione di componenti, vetture, circuiti e box. |
+| Audio e musica | 0% | Integrare effetti sonori e colonna sonora. |
+| Multigiocatore ed editor | 0% | Implementare entrambe le modalità. |
+
+La percentuale complessiva è la media semplice delle 12 stime, con lo stesso peso per ogni area. I valori sono indicativi e non misurano il tempo di sviluppo residuo o la percentuale di test superati.
+
 ## Dipendenze
 
 Servono Git, un compilatore C++17, GNU Make, Zip, json-c, SDL3 o SDL2, i font DejaVu, Python 3 con le intestazioni di sviluppo e `python3-config`, NumPy e Pillow 9.1 o successivo con supporto FreeType. Il Makefile usa SDL3 se trova `/usr/include/SDL3/SDL.h`, altrimenti usa SDL2.
