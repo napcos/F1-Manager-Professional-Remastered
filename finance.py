@@ -23,10 +23,14 @@ class Finance:
         self.engineer_terms=[]
         self.mechanic_rates=[]
         self.grades=[]
+        self.department_data=[]
+        self.head_traits=[]
         records=iter(native.people(raw,False))
         for line in raw.decode('cp850').splitlines():
             kind,*fields=line.split('\t')
             if kind=='I':self.engineer_terms.append(tuple(map(int,fields)))
+            if kind=='U':self.department_data.append(list(map(int,fields)))
+            if kind=='H':self.head_traits.append(int(fields[0]))
             if kind=='G':self.grades.append(tuple(map(int,fields)))
             if kind=='L':self.crew_levels=list(map(int,fields))
             if kind=='K':self.mechanic_rates.append(int(fields[0]))
@@ -56,7 +60,7 @@ class Finance:
                 n,cost,who,pay=fields
                 self.staff[-1].append((int(n),int(cost),who,int(pay)))
         self.initial_levels=self.levels.copy()
-        if len(self.grades)!=475 or len(self.engineer_terms)!=76 or len(self.mechanic_rates)!=95:raise ValueError("Dati premi personale")
+        if len(self.department_data)!=19 or len(self.head_traits)!=76 or len(self.grades)!=475 or len(self.engineer_terms)!=76 or len(self.mechanic_rates)!=95:raise ValueError("Dati premi personale")
         if len(self.rates)!=9 or len(self.workforce)!=19 or len(self.engineers)!=76 or len(self.sponsors)!=85 or len(self.staff)!=19 or len(self.table)!=5:
             raise ValueError('Archivio economico incompleto')
         self.reset()
@@ -217,6 +221,7 @@ def draw_finance(app,btn,txt,d,rect,out):
             import meccanici
             return meccanici.draw(app,btn,txt,box)
         box(62,254,1314,420)
+        btn(1080,620,276,43,'Motivazione','crew_morale',0,False,18)
         for x,label in [(82,'Reparto'),(333,'Ingegnere'),(711,'Quota ing.'),(949,'Meccanici'),(1158,'Quota reparto')]:
             txt(x,293,label,19,'#ffb545')
         for k,(n,cost,who,pay) in enumerate(f.staff[team]):

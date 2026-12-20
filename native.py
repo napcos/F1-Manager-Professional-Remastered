@@ -255,3 +255,14 @@ def staff_market(seed,managed,rows):
 
 interested_mechanics=bind('interessati341',I,I,I,I,I,I,I)
 mechanic_average=bind('media341',I,I,I,I,I)
+
+_departments=bind('reparti342',I,c.c_uint,P,P,P,P)
+def departments(values,seed=0,results=None,levels=None,heads=None):
+    if not isinstance(values,list) or len(values)!=15 or any(type(v)!=int or not 0<=v<=100 for v in values):
+        raise ValueError('Dati reparti')
+    data=(I*15)(*values)
+    if results is not None:
+        if (len(results),len(levels),len(heads))!=(4,13,10):raise ValueError('Parametri reparti')
+        results,levels,heads=(I*4)(*results),(I*13)(*levels),(I*10)(*heads)
+    if not _departments(seed,results,levels,heads,data):raise ValueError('Valori reparti')
+    return data[:]

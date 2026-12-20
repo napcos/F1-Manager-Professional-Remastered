@@ -1,4 +1,5 @@
 #include "ponte.hpp"
+#include "reparti.hpp"
 namespace officina {
 Anteprima316 ricostruisci(int oggi,const vector<Ordine316>& ordini){
  check(oggi>=1&&oggi<=3000000,"Data carriera");
@@ -313,7 +314,10 @@ extern "C" int weekend333(const char* data,int n,int gp,int fase,unsigned seed,
     x.rischio.emplace();
     if(i<2&&monitor){
      int stato=clamp(monitor[880+i],0,100);
-     x.rischio->guasto=Guasto::estrai(3+(100-stato)/3,laps,c.metri,pericoli);
+     // 870..875 sono liberi nella fase gara. La base di usura resta provvisoria.
+     int soglia=3+(100-stato)/3;
+     if(monitor[876])soglia+=effettoAssemblaggio(monitor+870,monitor[875]);
+     x.rischio->guasto=Guasto::estrai(clamp(soglia,0,100),laps,c.metri,pericoli);
     }else x.rischio->guasto=Guasto::ia(gp+1,3,laps,c.metri,pericoli);
     int stops=row[17];check(stops==1||stops==2,"Strategia");
     tempi[id]=row[18];
@@ -493,4 +497,30 @@ extern "C" int tecnici340(unsigned seed,int managed,const int* data,int* out) no
   }
   return 1;
  }catch(...){return 0;}
+}
+
+extern "C" int reparti342(unsigned seed,const int* risultati,const int* livelli,
+                          const int* capi,int* dati) noexcept {
+ using namespace officina;
+ if(!dati)return 0;
+ Sequenza rng{seed};
+ int livello=0,insuccessi=0;
+ if(risultati){
+  if(!livelli||!capi)return 0;
+  int totale=0;
+  for(int i=0;i<2;i++){
+   int pos=risultati[2*i];
+   bool ritiro=risultati[2*i+1]!=0;
+   totale+=voto(pos,rng,ritiro);
+   if(!pos||ritiro)insuccessi++;
+  }
+  livello=livelli[totale/2];
+ }
+ for(int d=0;d<5;d++,dati+=3){
+  ClimaReparto r{dati[0],dati[1],dati[2]};
+  if(!r.valido())return 0;
+  if(risultati)r.dopoGara(livello,capi[d*2],capi[d*2+1],insuccessi,rng);
+  dati[0]=r.motivazione;dati[1]=r.soddisfazione;dati[2]=r.pressione;
+ }
+ return 1;
 }

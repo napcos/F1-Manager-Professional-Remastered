@@ -46,6 +46,8 @@ def finish(a,gp):
         winner,total=max(standings['drivers'],key=lambda item:(item[1],item[0]))
         if total and owners.get(winner)==a.team:title=a.eco.drivers[winner].world
     earned=sum(v for i,v in points.items() if owners[i]==a.team)
+    import meccanici
+    meccanici.after_gp(a,gp,w)
     a.cash.staff_prizes[key]=a.engineers.bonuses(a,earned,champion)
     a.cash.prizes[key]=[a.season.dates[gp].month,income,bonus,title]
     a.progress.update(updates)

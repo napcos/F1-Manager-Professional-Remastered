@@ -87,6 +87,7 @@ class Career(Offices):
         state={'cash':self.cash.snapshot(),'staff_changes':self.engineers.changes,'market':self.market.history,'renewals':self.contracts.signed,'version':VERSION,'team':self.team,'pair':self.pair,'production':self.production,'forecast':self.forecast,'date':self.season.today.isoformat(),'read_mail':sorted(self.mail.read)}
         state["manufacturing"]=production.snapshot(self)
         if self.debuts:state["debuts"]=self.debuts
+        if self.morale!=self.finance.department_data[self.team][1:]:state['morale']=self.morale
         if self.crew_changed:
             meccanici.refresh(self)
             state['mechanics']=dict(month=self.crew_month,rows=self.crew)
@@ -165,6 +166,9 @@ class Career(Offices):
             forniture.restore(self,data)
             self.cash=cash.Cash(self,data.get("cash"))
             meccanici.restore(self,data.get('mechanics'))
+            if 'morale' in data:
+                self.morale=native.departments(data['morale'])
+                meccanici.sync_morale(self)
             self.engineers.reset(self,data.get('staff_changes'),data.get('technical_market'))
             mercato_tecnici.events(self.engineers,self)
             self.contracts.load(self,data.get('renewals'))

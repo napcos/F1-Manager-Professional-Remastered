@@ -28,6 +28,7 @@ with tempfile.TemporaryDirectory() as t:
     w.update(sessions=[qual,qual,race],retired={str(j):2000})
     a.weekends['16']=w
     start=a.cash.balance
+    initial=a.morale.copy()
     p=a.eco.drivers[i]
     risultati.finish(a,16)
     income=5000*(25+24)+15000*25
@@ -38,11 +39,14 @@ with tempfile.TemporaryDirectory() as t:
     expected=start+income-10*p.point-p.world-staff
     assert a.cash.balance==expected
     progress=a.progress.copy()
+    morale=a.morale.copy()
+    assert morale!=initial and a.finance.workforce[a.team][1:3]==morale[3:5]
     a.store()
     a.refresh()
     a.start(0)
     risultati.finish(a,16)
     assert a.cash.balance==expected and a.progress==progress
+    assert a.morale==morale
     assert struct.unpack_from('<I',a.lap_data,38404+i*568+176)[0]==progress[str(i)][0]
     left,right=balance.accounts(a)
     assert sum(x[2] for x in left)==sum(x[2] for x in right)
@@ -54,4 +58,5 @@ with tempfile.TemporaryDirectory() as t:
     a.screen='calendar'
     a.action('new_year',1997)
     assert a.progress==progress and not a.cash.prizes and a.history[-1]['closing']==a.cash.balance+a.history[-1]['fee']
+    assert a.morale==morale
     print('Premi, ritiro, progressi, bilancio e riapertura OK')

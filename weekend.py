@@ -219,6 +219,9 @@ def action(a,cmd,n,preview=False):
             if n==5:
                 car=partenza.seats(a)[i]
                 monitor[880+i]=min(sinistri.condition(a,sinistri.key(a,car,t)) for t in (*sinistri.TYPES,9))
+        if n==5:
+            monitor[870:875]=[row[0] for row in a.crew[15:20]]
+            monitor[875:877]=[a.finance.department_data[a.team][0],1]
         result=treni.run(a,w,phase,key,stint,tank,monitor)
         if n<5:
             stint=[tank[8+i] if monitor[306+i] else v for i,v in enumerate(stint)]

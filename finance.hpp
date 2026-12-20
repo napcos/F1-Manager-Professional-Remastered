@@ -43,6 +43,7 @@ void export_finance(Disc& disc){
   cout<<'\n';
  }
  for(size_t p=0;p<engineers.size();p+=148){
+  cout<<"H\t"<<le(engineers,p+124)<<"\n";
   cout<<"I\t"<<le(engineers,p+96)<<"\t"<<le(engineers,p+100)<<"\t"<<le(engineers,p+132)<<"\n";
   cout<<"E\t"<<name(engineers,p,40);
   for(size_t off:{60,68,80,84,88,112,116,120})cout<<'\t'<<le(engineers,p+off);
@@ -64,6 +65,11 @@ void export_finance(Disc& disc){
  cout<<"\n";
  for(size_t i=0;i<19;++i){
   auto p=i*1212;
+  int assembly=0;
+  for(int j=1;j<=24;j++)if(!le(teams,p+348+j*20)&&le(teams,p+352+j*20)==4)assembly++;
+  cout<<"U\t"<<assembly;
+  for(int d=0;d<5;d++)for(int k:{900,904,908})cout<<"\t"<<le(teams,p+72*d+k);
+  cout<<"\n";
   int buildings=0;
   for(int j=1;j<=24;j++)if(!le(teams,p+348+j*20) && le(teams,p+352+j*20)==2)buildings++;
   cout<<"W\t"<<buildings<<"\t"<<le(teams,p+972)<<"\t"<<le(teams,p+976);

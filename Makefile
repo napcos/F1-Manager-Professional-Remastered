@@ -43,6 +43,7 @@ check: all check-native
 	python test_annata.py "$(ISO)"
 	python test_rivali.py "$(ISO)"
 	python test_risultati.py "$(ISO)"
+	python test_reparti.py "$(ISO)"
 	python test_meccanici.py "$(ISO)"
 	python test_mercato_tecnici.py "$(ISO)"
 	python test_staff339.py "$(ISO)"
@@ -93,7 +94,8 @@ import-assets: gallery f1man
 	./gallery "$(ISO)" --pack >build/data/risorse03.bin 2>build/gallery.log
 	@for key in index roster offices economy finance technical laps cargo calendar risorse03.bin; do test -s build/data/$$key || exit 1; done
 
-check-native: build/test_garage build/test_stagione build/test_stato322
+check-native: build/test_reparti build/test_garage build/test_stagione build/test_stato322
+	./build/test_reparti
 	./build/test_garage
 	./build/test_stagione
 	./build/test_stato322
@@ -114,3 +116,7 @@ build/test_stagione: test_stagione.cpp motore/calendario1997.hpp
 build/test_stato322: test_stato322.cpp storage.cpp motore/stato322.hpp motore/calendario1997.hpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG test_stato322.cpp storage.cpp $(JSONLIB) -o $@
+
+build/test_reparti: test_reparti.cpp $(wildcard motore/*.hpp)
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -UNDEBUG test_reparti.cpp -o $@

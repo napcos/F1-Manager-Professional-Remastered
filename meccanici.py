@@ -10,6 +10,8 @@ RANGES=((300,500),(200,400),(100,250),(50,110),(20,50))
 def restore(a,state):
     f=a.finance
     a.crew_edit=None
+    a.morale=native.departments(f.department_data[a.team][1:])
+    sync_morale(a)
     a.crew_changed=state is not None
     today=a.season.today
     month=12*(today.year-1997)+today.month-1
@@ -74,11 +76,12 @@ def preview(a):
             native.mechanic_average(count,rate,delta,bonus),start+max(0,-delta),min(500,left-delta)]
 
 def action(a,cmd,n):
+    if cmd=='crew_morale':a.crew_edit='morale';return
+    if cmd=='crew_cancel':a.crew_edit=None;return
     if cmd=='crew_open' and 0<=n<5:return select(a,5*n)
-    if a.crew_edit is None:return
+    if not isinstance(a.crew_edit,list):return
     j,wage,bonus,delta=a.crew_edit
-    if cmd=='crew_cancel':a.crew_edit=None
-    elif cmd=='crew_grade' and 0<=n<5:select(a,j//5*5+n)
+    if cmd=='crew_grade' and 0<=n<5:select(a,j//5*5+n)
     elif cmd=='crew_step' and abs(n) in (1,2,3):
         k=abs(n)
         if k==3:delta+=1 if n>0 else -1
@@ -95,6 +98,7 @@ def action(a,cmd,n):
         a.crew_edit=None
 
 def draw(a,btn,txt,box):
+    if a.crew_edit=='morale':return draw_morale(a,btn,txt,box)
     j,wage,bonus,delta=a.crew_edit
     d,rank=divmod(j,5)
     gold='#ffcb62'
@@ -127,3 +131,36 @@ def draw(a,btn,txt,box):
         btn(x+250,665,60,48,'+','crew_step',k)
     btn(1070,627,300,46,'Annulla','crew_cancel')
     btn(1070,685,300,46,'OK','crew_ok',active=True)
+
+def after_gp(a,gp,w):
+    order={row[0]:pos for pos,row in enumerate(w['sessions'][2],1)}
+    retirements=w.get('retired',{})
+    results=[]
+    for row in w['rows'][:2]:
+        i=row[1]
+        results.extend([order.get(i,0),int(str(i) in retirements)])
+    heads=[]
+    for i in a.engineers.heads:
+        heads.extend([0,0] if i is None else [a.engineers.people[i].rating,a.finance.head_traits[i]])
+    a.morale=native.departments(a.morale,a.seed+gp+a.season.today.year*65537,
+                                results,a.finance.crew_levels,heads)
+    sync_morale(a)
+
+def sync_morale(a):
+    a.finance.workforce[a.team][1:3]=a.morale[3:5]
+
+def draw_morale(a,btn,txt,box):
+    box(62,254,1314,420)
+    gold='#ffcb62'
+    for x,label in zip((86,330,729,954,1202),('Reparto','Responsabile','Motivazione','Soddisfazione','Pressione')):
+        txt(x,293,label,19,gold)
+    for k,name in enumerate(DEPTS):
+        y=353+65*k
+        txt(86,y,name,19)
+        btn(320,y-23,356,46,a.finance.staff[a.team][k][2] or 'Posto vacante','engineers',k,False,18)
+        m,s,p=a.morale[3*k:3*k+3]
+        txt(790,y,f'{m}%',20,anchor='mm')
+        txt(1020,y,f'{s}%',20,anchor='mm')
+        txt(1250,y,f'{p}/57',20,anchor='mm')
+    btn(62,702,348,51,'Organico','crew_cancel')
+    txt(450,726,'Seleziona un responsabile per aprire la sua scheda.',19,gold,875)
