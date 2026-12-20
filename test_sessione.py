@@ -1,0 +1,49 @@
+from career import Career
+from pathlib import Path
+import tempfile,sys,weekend
+with tempfile.TemporaryDirectory() as tmp:
+    a=Career(Path(sys.argv[1]),Path(tmp))
+    a.team=2
+    a.start()
+    def click(cmd,n=0):
+        a.render(1280,720)
+        assert any(z[-1]==(cmd,n) for z in a.buttons),(a.screen,cmd,n)
+        a.action(cmd,n)
+    a.action('tick',0);a.action('tick',0);a.action('room',2);a.action('load_page',0)
+    click('depart');click('arrive')
+    import native
+    rows=weekend.prepare(a,0)['rows']
+    def simulate(seed,style,start):
+        trace=[0]*308
+        trace[0]=style
+        trace[197]=3600000
+        trace[198:220]=[start]*22
+        result=native.weekend(a.lap_data,0,0,seed,rows,stint=[3,3],monitor=trace)
+        return trace,next(r[1] for r in result if r[0]==a.pair[0])
+    clear,base=simulate(7,0,1200000)
+    assert not clear[243] and base
+    for start in range(0,20001,1000):
+        busy,lap=simulate(7,0,start)
+        if busy[243]:break
+    assert busy[243]>0 and lap==base+busy[243]
+    print('Traffico',base,lap)
+    def risk(seed):
+        x=(seed^((a.pair[0]+1)*2654435761)^(2*2246822519))&0xffffffff
+        return (((x^(x>>16))*3266489917)&0xffffffff)%1000000
+    seed=next(i for i in range(100000) if risk(i)<10000)
+    crash,lap=simulate(seed,100,1200000)
+    assert crash[306]==2 and not lap
+    assert simulate(seed,0,1200000)[0][306]==0
+    click('tactic');click('wait_track')
+    a.refresh();a.start(0)
+    assert a.cargo['wait_ms']==60000
+    click('tactic')
+    for _ in range(58):a.action('wait_track',0)
+    click('live');click('finish_live')
+    w=a.weekends['0']
+    assert w['elapsed']['0']==weekend.LIMITS[0] and w['events']['0']==[1,1]
+    a.render(1280,720)
+    assert not any(b[-1][0]=='repeat' for b in a.buttons)
+    click('calendar');click('tactic');click('live')
+    assert a.samples[196]==0
+    print('Attesa, incidente, scadenza e nuova sessione OK')

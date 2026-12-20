@@ -1,0 +1,381 @@
+"""Weekend 1997. Appuntamenti e classifiche per sessione."""
+import native,prove,treni
+from PIL import ImageDraw
+from classic import menu_bar,italic
+
+NAMES=('Libere 1','Libere 2','Libere 3','Qualifica','Warm-up','Gara')
+
+# Durate provvisorie, in millisecondi.
+LIMITS=tuple(m*60000 for m in (60,60,45,60,30))
+
+def elapsed(w,n):
+    return (w or {}).get('elapsed',{}).get(str(n),0)
+
+def duration(trace,i,laps):
+    return sum(trace[98*i+2:98*i+2+3*min(laps,32):3])
+
+def clock(ms):
+    sec=max(0,ms+999)//1000
+    return f'{sec//60:02}:{sec%60:02}'
+
+def field(a,w,n):
+    import random
+    gp=a.cargo['gp']
+    trace=[0]*308
+    trace[196]=elapsed(w,n)+a.cargo.get('wait_ms',0)
+    trace[197]=LIMITS[n]
+    rng=random.Random((a.seed<<10)+gp*8+n)
+    trace[198:220]=[rng.randrange(0,LIMITS[n]//4) for _ in range(22)]
+    return trace
+
+def forecast(a,w,n):
+    gp=a.cargo['gp']
+    key=(a.seed,gp,n,a.team,tuple(a.pair))
+    if getattr(a,'forecast_key',None)!=key:
+        t=field(a,w,n)
+        rows=(w or prepare(a,gp))['rows']
+        native.weekend(a.lap_data,gp,int(n==3),a.seed,rows,stint=[0,0],monitor=t)
+        a.forecast_key=key
+        a.forecast_trace=t
+    return a.forecast_trace
+
+def tables(w):
+    if not w:return {}
+    t=dict(zip((0,3,5),w['sessions']))
+    t.update({int(k):v for k,v in w.get('extra',{}).items()})
+    if 'partial' in w:t[3]=w['partial']
+    return t
+
+def stage(w):
+    if w and 'repeat' in w:return w['repeat']
+    if w and 'partial' in w:return 3
+    return max(tables(w),default=-1)+1
+
+def remaining(w):
+    return [12-sum(run[i] for run in w.get('runs',[])) for i in range(2)]
+
+def plan(w):
+    return w.get('plan',[v if v>=3 else 0 for v in remaining(w)])
+
+def entry(a,gp):
+    return a.weekends.get(str(gp))
+
+def prepare(a,gp):
+    rows=[]
+    for team in [a.team]+[i for i in range(12) if i!=a.team][:11]:
+        for car,driver in enumerate(a.pair if team==a.team else a.pairs[team]):
+            if team==a.team:
+                setup=list(a.setups.get(str(gp*2+car),prove.BASE))
+                source=car
+                if a.cargo and a.cargo['away']:
+                    import partenza
+                    source=partenza.seats(a)[car]
+                    tyres=a.cargo['tyres'][car]
+                    if not tyres[setup[3]-1]:setup[3]=1+tyres[:4].index(max(tyres[:4]))
+
+                score=prove.parts(a,source)
+            else:
+                mass,down,drag,cycles=a.rivals[team]
+                q=max(-10,min(15,round((down-drag-12)/4+(530-mass)/3)))
+                score=[q]*9
+                setup=[25+5*((gp+team)%4),30+5*(team%3),9,2,100,0]
+            rows.append([team,driver,*setup,*score,1+(team+car+gp)%2,0])
+    # Stessa pista per tutta la griglia. Il meteo segue la prima vettura.
+    for row in rows:
+        row[7]=rows[0][7]
+        if row[7]:row[5]=5
+    return dict(rows=rows,sessions=[])
+
+def restore(data):
+    if not isinstance(data,dict):raise ValueError('Archivio GP')
+    for key,w in data.items():
+        if key not in {str(i) for i in range(17)} or not isinstance(w,dict):raise ValueError('GP')
+        rows=w.get('rows');sessions=w.get('sessions')
+        if not isinstance(rows,list) or len(rows)!=24 or not isinstance(sessions,list) or not 1<=len(sessions)<=3:
+            raise ValueError('Weekend incompleto')
+        for r in rows:
+            if not isinstance(r,list) or len(r)!=19 or any(type(v)!=int for v in r) or not (0<=r[0]<19 and 0<=r[1]<59 and r[17] in (1,2) and 0<=r[18]<4000000):
+                raise ValueError('Iscritto non valido')
+            if not all(lo<=v<=hi for v,(lo,hi,_) in zip(r[2:8],(*prove.LIMITS[:4],(0,100,1),prove.LIMITS[5]))) or not all(-10<=v<=15 for v in r[8:17]):
+                raise ValueError('Assetto non valido')
+        ids={r[1] for r in rows}
+        if len(ids)!=24:raise ValueError('Piloti duplicati')
+        extra=w.get('extra',{})
+        if type(extra)!=dict or set(extra)-{'1','2','4'} or ('2' in extra and '1' not in extra) or ('4' in extra and len(sessions)<2):raise ValueError('Appuntamenti')
+        retired=w.get('retired',{})
+        if type(retired)!=dict or any(k not in {str(i) for i in ids} or v not in (2000,3000) for k,v in retired.items()):raise ValueError('Ritiri GP')
+        timers=w.get('elapsed',{})
+        if type(timers)!=dict or any(k not in ('0','1','2','3','4') or type(v)!=int or not 0<=v<=LIMITS[int(k)] for k,v in timers.items()):raise ValueError('Cronometro')
+        events=w.get('events',{})
+        if type(events)!=dict or any(k not in ('0','1','2','3','4') or type(v)!=list or len(v)!=2 or any(type(x)!=int or x not in (0,1,2) for x in v) for k,v in events.items()):raise ValueError('Eventi')
+        reports=w.get('reports',{})
+        if type(reports)!=dict:raise ValueError('Rapporti box')
+        for k,records in reports.items():
+            if k not in ('0','1','2','3','4') or type(records)!=list:raise ValueError('Uscite')
+            for rec in records:
+                if type(rec)!=list or len(rec)!=10 or any(type(v)!=int or not 0<=v<=100000000 for v in rec):raise ValueError('Serbatoio')
+        runs=w.get('runs',[])
+        if type(runs)!=list or len(runs)>24:raise ValueError('Uscite')
+        for run in runs+[w.get('plan',[0,0])]:
+            if type(run)!=list or len(run)!=2 or any(type(v)!=int or not 0<=v<=12 for v in run):raise ValueError('Giri')
+        if any(v in (1,2) for v in w.get('plan',[])):raise ValueError('Programma')
+        if any(v>r for v,r in zip(w.get('plan',[0,0]),remaining(w))):raise ValueError('Limite qualifica')
+        if 'partial' in w and (len(sessions)!=1 or '2' not in extra):raise ValueError('Qualifica')
+        if 'repeat' in w and (type(w['repeat'])!=int or w['repeat'] not in (0,1,2,4) or w['repeat']!=max(tables(w))):raise ValueError('Ripetizione')
+        for index,table in tables(w).items():
+            phase=(0,0,0,1,0,2)[index]
+            if not isinstance(table,list) or not 1<=len(table)<=24:raise ValueError('Classifica')
+            for line in table:
+                if not isinstance(line,list) or len(line)!=(7 if phase==2 else 3) or any(type(v)!=int or v<0 for v in line):
+                    raise ValueError('Risultato non valido')
+            expected=ids if phase<2 else {r[0] for r in sessions[1] if r[2]}
+            if len(table)!=len(expected) or {r[0] for r in table}!=expected:raise ValueError('Partecipanti')
+    return data
+
+def open_gp(a,gp):
+    if gp not in range(17):return
+    w=entry(a,gp)
+    if not w and a.season.today!=a.season.dates[gp]:return
+    if not w and not (a.cargo and a.cargo['away'] and a.cargo['gp']==gp):
+        import partenza
+        return partenza.enter(a)
+    a.gp_index=gp
+    a.gp_view=max(tables(w),default=-1)
+    a.gp_page=0
+    a.screen='weekend'
+
+def live(a,resume=False):
+    import copy
+    c=a.cargo
+    a.gp_index=c['gp']
+    w=entry(a,a.gp_index)
+    step=stage(w)
+    if step>=5 or step in c.get('skip',[]):return
+    if not resume:c['live']=[1,0,0]
+    trial=copy.copy(a)
+    trial.weekends=copy.deepcopy(a.weekends)
+    trial.cargo=copy.deepcopy(c)
+    trial.screen='ufficio_gp'
+    a.samples,a.tank,a.targets=action(trial,'gp_run',step,True)
+    a.screen='monitor_gp'
+    a.store()
+
+def advance(a,cmd,n):
+    c=a.cargo
+    state=c['live']
+    if cmd=='recall' and n in (0,1) and state[0]<a.targets[n] and not state[n+1]:
+        state[n+1]=state[0]+1
+    elif cmd=='next_lap':
+        state[0]+=1
+    elif cmd!='finish_live':return
+    ends=[state[i+1] or a.targets[i] for i in range(2)]
+    if cmd=='finish_live' or all(state[0]>=end or (a.tank[6+i] and state[0]>a.tank[8+i]) for i,end in enumerate(ends)):
+        a.screen='ufficio_gp'
+        return action(a,'gp_run',stage(entry(a,c['gp'])))
+    a.store()
+
+def action(a,cmd,n,preview=False):
+    gp=a.gp_index
+    w=entry(a,gp)
+    phase=len(w['sessions']) if w else 0
+    if cmd=='repeat' and a.cargo and a.cargo['away'] and w and n in (0,1,2,4) and stage(w)==n+1 and elapsed(w,n)<LIMITS[n] and n not in a.cargo.get('skip',[]):
+        w['repeat']=n
+        a.screen='tattica_gp';a.store();return
+    if cmd=='calendar':
+        a.screen='ufficio_gp' if a.cargo and a.cargo['away'] and phase<3 else 'calendar'
+        return
+    if cmd=='gp_page':a.gp_page=n;return
+    if cmd=='gp_view' and n in tables(w):
+        a.gp_view=n;a.gp_page=0;return
+    if a.season.today!=a.season.dates[gp]:return
+    if cmd=='gp_stop' and phase==2 and n in (0,1):
+        row=w['rows'][n];row[17]=3-row[17];a.store()
+    if cmd!='gp_run' or a.screen!='ufficio_gp' or stage(w)!=n or n>=6:return
+    import partenza
+    import sinistri
+    if not w:w=prepare(a,gp)
+    c=a.cargo
+    while True:
+        phase=(0,0,0,1,0,2)[n]
+        for i,car in enumerate(partenza.seats(a)):
+            w['rows'][i][2:5]=a.setups.get(str(2*gp+i),prove.BASE)[:3]
+            w['rows'][i][8:17]=prove.parts(a,car)
+        skip=n in c.get('skip',[])
+        stint=plan(w) if n==3 else c.get('practice',[3,3]) if n<5 and not skip else [3,3]
+        if skip and a.engineers.heads[4] is None:stint=[0,0]
+        if n<5:
+            stint=[0 if sinistri.faults(a,car) else stint[i] for i,car in enumerate(partenza.seats(a))]
+        elif any(sinistri.faults(a,car) and w['rows'][i][18] for i,car in enumerate(partenza.seats(a))):
+            partenza.action(a,'boxes',0)
+            a.box_notice='Ripara la vettura o assegna la riserva'
+            return
+        key=('0','fp2','fp3','1','warmup','2')[n]
+        tank=list(c.get('loaded',stint) if not skip else stint)
+        state=c.get('live',[0,0,0])
+        monitor=field(a,w,n) if n<5 else [0]*882
+        for i in range(2):
+            monitor[98*i]=c.get('style',[0,0])[i]
+            monitor[98*i+1]=state[i+1]
+            if n==5:
+                car=partenza.seats(a)[i]
+                monitor[880+i]=min(sinistri.condition(a,sinistri.key(a,car,t)) for t in (*sinistri.TYPES,9))
+        result=treni.run(a,w,phase,key,stint,tank,monitor)
+        if n<5:
+            stint=[tank[8+i] if monitor[306+i] else v for i,v in enumerate(stint)]
+            if preview:return monitor,tank,stint
+            for i,car in enumerate(partenza.seats(a)):
+                if monitor[306+i]==2:
+                    sinistri.crash(a,car,a.seed+gp*101+n*13+i+monitor[196])
+            end=monitor[196]+max(duration(monitor,i,32) for i in range(2))
+            w.setdefault('elapsed',{})[str(n)]=min(LIMITS[n],end)
+            w.setdefault('events',{})[str(n)]=monitor[306:308]
+            c.pop('wait_ms',None)
+        c.pop('live',None)
+        stint=[min(state[i+1] or v,v) for i,v in enumerate(stint)]
+        if 'repeat' in w:
+            previous={r[0]:r[1] for r in tables(w)[n]}
+            for r in result:
+                best=previous[r[0]]
+                if best and (not r[1] or best<r[1]):r[1]=best
+            result.sort(key=lambda r:r[1] or 10**9)
+            del w['repeat']
+            if n==0:w['sessions'].pop()
+        if n<5:
+            w.setdefault('reports',{}).setdefault(str(n),[]).append(tank)
+            for option in ('practice','loaded','requested'):c.pop(option,None)
+        if n==3:
+            times={r[0]:r[1] for r in result}
+            for row in w['rows']:row[18]=times[row[1]]
+            w.pop('plan',None)
+            if any(stint):
+                charged=[min(v,tank[8+i]+1) if tank[6+i] else v for i,v in enumerate(stint)]
+                w.setdefault('runs',[]).append(charged)
+            if any(stint) and max(remaining(w))>=3 and elapsed(w,n)<LIMITS[n]:
+                # Durante la qualifica mostra solo i passaggi già completati.
+                now=elapsed(w,n)
+                rivals={}
+                for j,row in enumerate(w['rows'][2:]):
+                    start=308+20*j
+                    rivals[row[1]]=min((monitor[k+1] for k in range(start,start+20,2)
+                                        if 0<monitor[k]<=now),default=0)
+                for line in result:
+                    if line[0] in rivals:line[1]=rivals[line[0]]
+                    line[2]=0
+                result.sort(key=lambda r:r[1] or 10**9)
+                w['partial']=result
+                break
+            w.pop('partial',None)
+        if n in (1,2,4):w.setdefault('extra',{})[str(n)]=result
+        else:w['sessions'].append(result)
+        if n==5:
+            sinistri.race_end(a,w,result,monitor,gp,partenza.seats(a))
+            w['transport']=c
+            a.cargo=None
+        if not skip or n+1 not in c['skip']:break
+        n+=1
+    a.weekends[str(gp)]=w
+    import forniture
+    import risultati
+    risultati.finish(a,gp)
+    forniture.update(a)
+    open_gp(a,gp)
+    a.store()
+
+def draw(a,W,H):
+    gp=a.gp_index
+    w=entry(a,gp) or prepare(a,gp)
+    sessions=w['sessions'];phase=len(sessions)
+    view=a.gp_view
+    out=a.skin.wide(W,H)
+    d=ImageDraw.Draw(out)
+    u=min(W/1440,H/810)
+    def xy(x,y):return round(W/2+(x-720)*u),round(H/2+(y-405)*u)
+    def rect(x,y,b,h):return (*xy(x,y),*xy(x+b,y+h))
+    gold='#ffcb66'
+    def text(x,y,label,size=19,color='white',width=380,anchor='lm'):
+        fs=max(7,round(size*u))
+        while fs>7 and italic(fs).getlength(label)>width*u:fs-=1
+        d.text(xy(x,y),label,font=italic(fs),fill=color,anchor=anchor,stroke_width=1,stroke_fill='#0a0911')
+    def btn(x,y,b,h,label,cmd,n=0,on=False):
+        l,t,r,z=rect(x,y,b,h)
+        im=menu_bar(r-l,z-t,on,False)
+        out.paste(im,(l,t),im)
+        text(x+b/2,y+h/2,label,20,gold if on else 'white',b-18,'mm')
+        a.buttons.append((l,t,r,z,(cmd,n)))
+    a.skin.panel(out,rect(42,34,1356,742))
+    text(70,80,f'GP {gp+1:02}   /   '+a.pages[0][gp],32,gold,610)
+    laps=a.tracks[gp][0]
+    text(735,80,f'{laps} giri   •   '+('Pista bagnata' if w['rows'][0][7] else 'Pista asciutta'),21)
+    btn(1135,53,228,52,'‹  Ufficio gara' if a.cargo and a.cargo['away'] else '‹  Calendario','calendar')
+    for i,name in enumerate(NAMES):
+        if i in tables(w):btn(70+122*i,123,116,44,name,'gp_view',i,i==view)
+    rows={r[1]:r for r in w['rows']}
+    own=[r[1] for r in w['rows'][:2]]
+    table=tables(w)[view] if phase else [[r[1]] for r in w['rows']]
+    if not phase:text(70,145,'ISCRITTI   /   Vetture al circuito.',21,gold,730)
+    if len(table)>12:btn(814,123,171,44,f'Pagina {1+a.gp_page} / 2   ›','gp_page',1-a.gp_page)
+    for x,label in [(75,'POS'),(144,'PILOTA'),(436,'SQUADRA'),(660,'TEMPO' if phase else 'GOMME'),(850,['','','','107%','','BOX'][view] if phase else 'ALI')]:
+        text(x,202,label,17,gold)
+    for i,line in enumerate(table[a.gp_page*12:a.gp_page*12+12],a.gp_page*12):
+        y=239+i%12*40
+        driver=line[0];r=rows[driver]
+        color=gold if driver in own else 'white'
+        if driver in own:d.rectangle(rect(66,y-18,920,37),fill='#522769')
+        if view==5:
+            time=prove.clock(line[1]/1000) if line[1] else ('+1 giro' if laps-line[2]==1 else f'+{laps-line[2]} giri')
+            time={2000:'Guasto',3000:'Incidente'}.get(w.get('retired',{}).get(str(driver)),time)
+            extra=f'{line[3]}  /  {line[4]/1000:.2f} s'
+        elif phase:
+            time=prove.clock(line[1]/1000) if line[1] else 'Senza tempo'
+            extra=('Ammesso' if line[2] else 'Escluso') if view==3 and 'partial' not in w else ''
+        else:
+            time='Pioggia' if r[5]==5 else f'Slick {r[5]}'
+            extra=f'{r[2]}° / {r[3]}°'
+        for x,label,width in [(78,str(i+1),52),(144,a.drivers[driver],270),(436,a.teams[r[0]],205),(660,time,178),(850,extra,135)]:
+            text(x,y,label,19,color,width)
+    a.skin.panel(out,rect(1004,122,362,545))
+    text(1026,162,'LA TUA SQUADRA',22,gold)
+    for i,driver in enumerate(own):
+        y=214+184*i
+        text(1026,y,a.drivers[driver],21,'white',306)
+        pos=next((k+1 for k,r in enumerate(table) if r[0]==driver),None)
+        text(1026,y+38,('Posizione '+str(pos) if pos else 'Non qualificato') if phase else f'Vettura {i+1}',18,gold)
+        if phase==2 and view==3 and a.season.today==a.season.dates[gp]:
+            if next(r[2] for r in sessions[1] if r[0]==driver):
+                stops=rows[driver][17]
+                btn(1020,y+65,326,45,'1 sosta   ⇄' if stops==1 else '2 soste   ⇄','gp_stop',i)
+                text(1026,y+136,'Box a fine giro  '+' / '.join(str(j*laps//(stops+1)) for j in range(1,stops+1)),17)
+        reports=w.get('reports',{}).get(str(view),[])
+        reason=w.get('events',{}).get(str(view),[0,0])[i]
+        note=('Rientro ai box','Tempo scaduto','Incidente')[reason]
+        if reports and phase==2 and view==3:
+            tank=reports[-1]
+            if tank[6+i] or reason:text(1026,y+160,'Serbatoio vuoto' if tank[6+i] else note,16,gold)
+        if reports and phase<3 and not (phase==2 and view==3):
+            tank=reports[-1]
+            if tank[2+i]:
+                text(1026,y+80,f'Benzina   {tank[2+i]/10000:.1f} → {tank[4+i]/10000:.1f} L',17)
+                text(1026,y+115,f'{tank[8+i]} giri   '+('Serbatoio vuoto' if tank[6+i] else note),17,gold)
+            else:text(1026,y+80,'Nessuna uscita',17)
+        if phase==3:
+            res=next((r for r in sessions[2] if r[0]==driver),None)
+            if res:
+                text(1026,y+85,'Migliore   '+prove.clock(res[5]/1000),18)
+                text(1026,y+120,f'Soste   {res[3]}     Box   {res[4]/1000:.2f} s',18)
+    if phase<3 and a.cargo and a.cargo['away']:
+        if view in (0,1,2,4) and stage(w)==view+1 and elapsed(w,view)<LIMITS[view] and view not in a.cargo.get('skip',[]):
+            btn(1020,589,158,52,'Gomme','tyres')
+            btn(1184,589,162,52,'Altra uscita','repeat',view)
+        else:btn(1020,589,326,52,'Tipi di gomme','tyres')
+    else:text(1026,618,f'Simulazione {a.season.today.year}',18,gold)
+    if 0<=view<5:text(74,727,'Tempo residuo   '+clock(LIMITS[view]-elapsed(w,view)),19,gold)
+    elif str(gp) in a.cash.prizes:
+        _,earned,bonus,title=a.cash.prizes[str(gp)]
+        staff=sum(a.cash.staff_prizes.get(str(gp),[]))
+        text(74,695,f'Premi personale   {staff:,}'.replace(',','.'),17,gold,850)
+        text(74,727,f'Incassi {earned:,}    •    Punti {bonus:,}    •    Titolo {title:,}'.replace(',','.'),18,gold,855)
+    else:text(74,727,'Classifiche disponibili nel calendario',18,'white',855)
+    if phase<3 and a.season.today==a.season.dates[gp]:
+        btn(1005,697,360,57,'Appuntamenti','calendar',0,True)
+    else:btn(1005,697,360,57,'Torna al calendario','calendar')
+    return out

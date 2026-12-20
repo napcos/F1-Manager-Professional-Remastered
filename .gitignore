@@ -1,0 +1,11 @@
+/build/
+/dist/
+/core.so
+/f1man
+/gallery
+__pycache__/
+*.pyc
+*.iso
+*.ISO
+/carriere/
+/note.json

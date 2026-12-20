@@ -1,0 +1,226 @@
+"""Registro di cassa 1997. Le previsioni non generano movimenti."""
+import calendar
+from datetime import date
+import native
+from economy import money
+from season import MONTHS
+
+def end(m,year=1997):
+    return date(year,m,calendar.monthrange(year,m)[1])
+
+def next_month(day):
+    return day.month+int(day==end(day.month,day.year))
+
+class Cash:
+    def __init__(self,a,state=None):
+        self.year=a.season.today.year
+        self.orders=a.orders
+        self.prizes=(state or {}).get('prizes',{})
+        for k,r in self.prizes.items():
+            if (k not in a.weekends or len(a.weekends[k]['sessions'])!=3 or len(r)!=4
+                    or r[0]!=a.season.dates[int(k)].month
+                    or any(type(v)!=int or not 0<=v<=10**12 for v in r)):
+                raise ValueError('Premi GP')
+        self.fees=[[r[4],a.finance.fee] for r in a.deals.values() if date.fromisoformat(r[4]).year==a.season.today.year]
+        self.staff_prizes=(state or {}).get('staff_prizes',{})
+        for k,r in self.staff_prizes.items():
+            if k not in self.prizes or type(r)!=list or len(r)!=3 or any(type(v)!=int or not 0<=v<=10**12 for v in r):
+                raise ValueError('Premi del personale non validi')
+        self.repairs=(state or {}).get('repairs',[])
+        if type(self.repairs)!=list:raise ValueError('Riparazioni')
+        for stamp,cost in self.repairs:
+            if date.fromisoformat(stamp)>a.season.today or type(cost)!=int or not 0<=cost<=150000000:raise ValueError('Riparazione')
+        self.initial=a.history[-1]['balance'] if a.history else a.eco.initial
+        self.rows=[]
+        self.sponsor=None
+        self.agreed=0
+        self.first=next_month(a.season.today)
+        if state is None:return
+        first=state['first']
+        rows=state['rows']
+        if not (type(first)==int and 1<=first<=self.first and len(rows)==self.first-first):
+            raise ValueError('Periodo contabile non valido')
+        self.first=first
+        if state['sponsor'] is not None:
+            i,m=state['sponsor']
+            if not (type(i)==type(m)==int and 0<=i<85 and first<=m<=min(12,next_month(a.season.today))
+                    and a.finance.quote(a.team,i)>0):raise ValueError('Sponsor non valido')
+            self.sponsor=[i,m]
+            self.agreed=state.get('agreed',a.finance.quote(a.team,i))
+            if type(self.agreed)!=int or not 0<self.agreed<=10**12:
+                raise ValueError('Importo sponsor non valido')
+        for m,row in enumerate(rows,first):
+            if (not isinstance(row,list) or len(row)!=5 or
+                not all(type(v)==int and abs(v)<10**12 for v in row) or min(row[:4])<0 or
+                row!=native.close_month(self.annual(a,m),m,*row[1:4],self.gross)):
+                raise ValueError('Saldo mensile non valido')
+            self.rows.append(row)
+
+    @property
+    def spent(self):
+        return sum(cost for _,cost in self.fees+self.repairs)+sum(n*cost for stamp,_,n,cost,_ in self.orders if stamp[:4]==str(self.year))
+
+    def staff_cost(self,month=None):
+        rows=[r for k,r in self.staff_prizes.items() if month is None or self.prizes[k][0]==month]
+        return sum(r[0]+r[2] for r in rows),sum(r[1] for r in rows)
+
+    def add_bonuses(self,row,m):
+        eng,mech=self.staff_cost(m)
+        row[1]+=sum(b+t for month,_,b,t in self.prizes.values() if month==m)
+        row[2]+=mech
+        row[3]+=eng
+
+    def sport(self,m=12):
+        costs=sum(sum(r) for k,r in self.staff_prizes.items() if self.prizes[k][0]<=m)
+        return sum(inc-bonus-title for month,inc,bonus,title in self.prizes.values() if month<=m)-costs
+
+    @property
+    def balance(self):
+        return self.gross-self.spent+self.sport()
+
+    def net_row(self,m):
+        row=self.rows[m-self.first].copy()
+        row[-1]-=sum(n*price for stamp,_,n,price,_ in self.orders if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
+        row[-1]-=sum(cost for stamp,cost in self.fees+self.repairs if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
+        row[-1]+=self.sport(m)
+        self.add_bonuses(row,m)
+        return row
+
+    @property
+    def gross(self):
+        return self.rows[-1][-1] if self.rows else self.initial
+
+    def snapshot(self):
+        state=dict(first=self.first,rows=self.rows,sponsor=self.sponsor)
+        if self.staff_prizes:state['staff_prizes']=self.staff_prizes
+        if self.prizes:state['prizes']=self.prizes
+        if self.repairs:state['repairs']=self.repairs
+        if self.sponsor:state['agreed']=self.agreed
+        return state
+
+    def annual(self,a,m):
+        return self.agreed if self.sponsor and m>=self.sponsor[1] else 0
+
+    def payments(self,a):
+        return (native.payroll(a.eco.drivers[i].annual for i in a.pair),
+                native.payroll(r[1] for r in a.finance.staff[a.team]),
+                a.finance.engineer_pay(a.team))
+
+    def commitments(self,a):
+        m=next_month(a.season.today)
+        wages=self.payments(a)
+        terms=[]
+        slots=[]
+        for i in a.pair:
+            row=a.market.live.get(i)
+            if i in a.contracts.signed:
+                years,rate=a.contracts.signed[i][:2]
+                who=i
+            elif row and row[4]=='signed':
+                who,rate,years=row[1],row[2],1
+            else:
+                who=i
+                years=rate=0
+            terms.extend((a.eco.drivers[who].annual,rate,years))
+            slots.append((who,years))
+        return wages,slots,native.contract_summary([m,self.annual(a,m),self.balance,*wages,*terms])
+
+    def estimate(self,a,m,annual=None):
+        return native.close_month(self.annual(a,m) if annual is None else annual,m,
+                                  *self.payments(a),self.gross)
+
+    def settle(self,a):
+        for m in range(self.first+len(self.rows),next_month(a.season.today)):
+            self.rows.append(self.estimate(a,m))
+
+    def sign(self,a,i):
+        m=next_month(a.season.today)
+        if i in a.finance.partners or self.sponsor or m>12 or not 0<=i<85 or not a.finance.quote(a.team,i):return
+        self.sponsor=[i,m]
+        self.agreed=a.finance.quote(a.team,i)
+        a.store()
+
+    def report(self,m):
+        if not self.first<=m<self.first+len(self.rows):
+            return ['Periodo precedente alla gestione di cassa.','Nessun movimento retroattivo.']
+        inc,pil,mech,eng,saldo=self.net_row(m)
+        return ['Sponsor   +'+money(inc),'Piloti   −'+money(pil),
+                'Meccanici e ingegneri   −'+money(mech+eng),'Saldo   '+money(saldo)]
+
+def draw(a,btn,txt,d,rect,out):
+    f=a.finance
+    c=a.cash
+    gold='#ffcb62'
+    m=next_month(a.season.today)
+    a.skin.panel(out,rect(60,185,1320,560))
+    if a.screen=='commitments':
+        wages,slots,values=c.commitments(a)
+        income,expenses,closing,annual,total,*salaries=values
+        txt(95,222,f'{a.season.today.year}   /   STIPENDI MENSILI',23,gold)
+        txt(754,222,'FINO AL 31 DICEMBRE',23,gold)
+        for j,(label,value) in enumerate(zip(('Piloti','Meccanici','Ingegneri'),wages)):
+            y=271+j*43
+            txt(95,y,label,21)
+            txt(650,y,money(value),22,width=250,anchor='rm')
+        for j,(label,value) in enumerate((('Sponsor da incassare',income),('Stipendi da pagare',expenses),('Cassa prevista',closing))):
+            y=271+j*43
+            txt(754,y,label,21)
+            txt(1340,y,money(value),22,gold if j==2 else 'white',275,'rm')
+        txt(95,403,'La stima parte dalla cassa attuale e include solo le rate sponsor e gli stipendi residui.',18,width=1220)
+        d.rectangle(rect(95,431,1245,2),fill='#77746b')
+        txt(95,470,f'{a.season.today.year+1}   /   CONTRATTI PILOTI FIRMATI',23,gold)
+        for j,(who,years) in enumerate(slots):
+            y=522+j*46
+            txt(95,y,'Sedile '+str(j+1),20,gold)
+            txt(265,y,a.drivers[who] if years else 'Nessuna firma',22,width=480)
+            if years:
+                txt(785,y,str(years)+(' anno' if years==1 else ' anni'),20)
+                txt(1340,y,money(salaries[j])+' / anno',21,width=360,anchor='rm')
+        txt(95,634,f'Stipendi {a.season.today.year+1}',20)
+        txt(650,634,money(annual),23,gold,300,'rm')
+        txt(754,634,'Intera durata',20)
+        txt(1340,634,money(total),23,gold,300,'rm')
+        txt(95,696,'Premi esclusi. Gli accordi futuri non modificano la cassa attuale.',18,width=1200)
+        return
+    if a.screen=='monthly':btn(815,57,330,64,'Impegni contrattuali','commitments',sz=20)
+    if a.screen=='sign_sponsor':
+        i=a.signing
+        amount=f.quote(a.team,i)
+        total=amount-amount*(m-1)//12
+        txt(108,255,f.sponsors[i][0],36,gold,1150)
+        txt(108,337,f'Contratto esclusivo fino al 31 dicembre {a.season.today.year}',26)
+        txt(108,411,'Importo annuo',22)
+        txt(1298,411,money(amount),25,anchor='rm')
+        txt(108,470,'Primo incasso il '+end(m,a.season.today.year).strftime('%d.%m.%Y'),22)
+        txt(1298,470,money(c.estimate(a,m,amount)[0]),25,anchor='rm')
+        txt(108,529,'Incassi da qui a fine stagione',22)
+        txt(1298,529,money(total),25,gold,anchor='rm')
+        txt(108,592,'Dopo la firma non potrai cambiare sponsor durante la stagione.',20)
+        btn(103,651,400,58,'Annulla','sponsors')
+        btn(840,651,461,58,'Firma contratto','confirm_sponsor',i,True)
+        return
+    txt(90,224,'CASSA   /   '+a.season.today.strftime('%d.%m.%Y'),22,gold)
+    txt(474,224,money(c.balance),29,gold if c.balance>=0 else '#ff8573')
+    txt(1340,224,'Sponsor   •   '+(f.sponsors[c.sponsor[0]][0] if c.sponsor else 'Nessun contratto'),20,width=470,anchor='rm')
+    xs=[377,550,725,910,1095,1340]
+    txt(90,284,'Mese',18,gold)
+    for x,label in zip(xs,['Sponsor','Premi GP','Piloti','Meccanici','Ingegneri','Saldo']):
+        txt(x,284,label,18,gold,180,'rm')
+    for j in range(len(c.rows)):
+        row=c.net_row(c.first+j)
+        row.insert(1,sum(v for month,v,_,_ in c.prizes.values() if month==c.first+j))
+        y=321+j*28
+        if j%2==0:d.rectangle(rect(82,y-13,1270,26),fill='#21202c')
+        txt(90,y,MONTHS[c.first+j-1],17)
+        for k,(x,v) in enumerate(zip(xs,row)):
+            txt(x,y,('−' if k in (2,3,4) else '')+money(v),17,gold if k==5 else 'white',220 if k==5 else 160,'rm')
+    if not c.rows:txt(90,350,'Nessuna chiusura registrata. Gli stipendi vengono pagati a fine mese.',20)
+    if m<=12:
+        row=c.estimate(a,m)
+        row[-1]+=c.sport()-c.spent
+        c.add_bonuses(row,m)
+        row.insert(1,sum(v for month,v,_,_ in c.prizes.values() if month==m))
+        txt(90,692,'Stima '+end(m,a.season.today.year).strftime('%d/%m'),18,gold)
+        for k,(x,v) in enumerate(zip(xs,row)):
+            txt(x,692,('−' if k in (2,3,4) else '')+money(v),17,gold,220 if k==5 else 160,'rm')
+    else:txt(90,692,'Stagione conclusa',20,gold)

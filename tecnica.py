@@ -1,0 +1,65 @@
+"""Regolamento e sviluppo mensile delle scuderie con profilo sul CD."""
+import native
+from production import PARTS,warehouse
+
+def update(a):
+    s=a.season.today
+    from cash import next_month
+    a.cycles=next_month(s)-1
+    a.rules,a.proposal,a.rivals=native.technical(a.tables,a.seed,a.cycles,a.team,a.finance.levels,s.year-1997)
+
+def valid(size,limits):
+    return type(size)==list and len(size)==3 and all(type(v)==int and 0<v<=m for v,m in zip(size,limits))
+
+def restore(a,settings):
+    a.seed=settings.get('seed',1997)
+    if type(a.seed)!=int or not 0<=a.seed<2**32:raise ValueError('Seme tecnico non valido')
+    update(a)
+    caps=a.rules[1]
+    a.dimensions=settings.get('dimensions',[row.copy() for row in caps])
+    if type(a.dimensions)!=list or len(a.dimensions)!=9 or not all(map(valid,a.dimensions,caps)):
+        raise ValueError('Misure del progetto non valide')
+    a.lots=settings.get('lots',[])
+    if type(a.lots)!=list or len(a.lots)>len(a.orders):raise ValueError('Lotti non validi')
+    a.lots.extend([None]*(len(a.orders)-len(a.lots)))
+    for dims,order in zip(a.lots,a.orders):
+        if dims is not None and not valid(dims,caps[order[1]] if order[0][:4]==str(a.season.today.year) else [2147483647]*3):raise ValueError('Misure lotto non valide')
+
+def mounted(a,i):
+    uid=a.fitted[a.vehicle][i]
+    if not uid:return 'Serie'
+    size=a.lots[warehouse(a)[uid-1].lotto]
+    if size is None:return 'N/D'
+    year=a.season.today.year%100
+    if not valid(size,a.rules[1][i]):return f'Fuori {year:02}'
+    return f'OK {year:02} + {(year+1)%100:02}' if valid(size,a.proposal[1][i]) else f'Solo {year:02}'
+
+def draw(a,text,btn,gold):
+    text(70,143,f'MASSA MINIMA   {a.season.today.year}   {a.rules[0]:g} kg     /     PROPOSTA {a.season.today.year+1}   {a.proposal[0]:g} kg',20,gold)
+    btn(780,121,218,43,('Vettura 1','Vettura 2','Muletto')[a.vehicle],'vehicle',(a.vehicle+1)%3)
+    for x,label in [(70,'COMPONENTE'),(310,f'LIMITI {a.season.today.year}'),(550,f'PROPOSTA {a.season.today.year+1}'),(812,'MONTATO')]:
+        text(x,194,label,18,gold)
+    for i,name in enumerate(PARTS):
+        y=215+39*i
+        btn(64,y,221,35,name,'part',i,i==a.part)
+        for x,caps in [(310,a.rules[1]),(550,a.proposal[1])]:
+            text(x,y+17,' × '.join(map(str,caps[i])),18,gold if caps[i]!=a.rules[1][i] else 'white')
+        status=mounted(a,i)
+        text(812,y+17,status,18,'#ff987b' if status.startswith(('Solo','Fuori')) else 'white')
+    text(70,592,'NUOVI LOTTI   /   '+PARTS[a.part].upper(),18,gold)
+    btn(666,574,315,38,'Adatta ai due regolamenti','adapt')
+    for j,label in enumerate(('Lunghezza','Larghezza','Altezza')):
+        x=68+310*j
+        text(x,643,label,17)
+        btn(x+109,622,44,40,'−','measure',2*j)
+        text(x+192,642,str(a.dimensions[a.part][j]),19,gold,'mm')
+        btn(x+232,622,44,40,'+','measure',2*j+1)
+    text(1015,145,f'RIVALI   /   MESI CHIUSI   {a.cycles}',19,gold)
+    for x,label in [(1015,'Team'),(1165,'kg'),(1228,'Carico'),(1310,'Resist.')]:text(x,192,label,16,gold)
+    y=231
+    for i,(mass,down,drag,_) in enumerate(a.rivals):
+        if i==a.team:continue
+        text(1015,y,a.teams[i],17,width=130)
+        for x,v in [(1165,mass),(1228,down),(1310,drag)]:text(x,y,f'{v:.1f}',16)
+        y+=34
+    text(1015,658,'Valori simulati • profili disponibili sul CD',15,gold,width=352)

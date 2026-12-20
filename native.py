@@ -1,0 +1,246 @@
+"""Interfaccia al motore incorporato oppure alla libreria di sviluppo."""
+import ctypes as c
+from pathlib import Path
+lib=c.CDLL(None)
+if not hasattr(lib,'video_version'):
+    lib=c.CDLL(str(Path(__file__).with_name('core.so')))
+P,I=c.c_void_p,c.c_int
+def bind(name,ret,*args):
+    f=getattr(lib,name)
+    f.argtypes=args
+    f.restype=ret
+    return f
+version=bind('video_version',I)()
+advance=bind('next_day',I,I,I,I)
+interest=bind('sponsor_interest',I,I,I)
+loan=bind('loan',I,I,I,I,c.POINTER(c.c_int64))
+create=bind('screen_new',P,P)
+close=bind('screen_delete',None,P)
+upload=bind('screen_upload',I,P,c.c_char_p,I,I,I)
+present=bind('screen_present',I,P)
+
+def schedule(amount,months,rate):
+    data=(c.c_int64*180)()
+    if not loan(amount,months,rate,data):
+        raise ValueError('Parametri prestito fuori intervallo')
+    return [tuple(data[i:i+3]) for i in range(0,months*3,3)]
+
+class Input(c.Structure):
+    _fields_=[('kind',I),('code',I),('x',c.c_double),('y',c.c_double),('text',c.c_char_p)]
+
+IGNORE,QUIT,KEY,TEXT,MOTION,DOWN,UP,BLUR,REFRESH=range(9)
+read=bind('read_input',I,c.POINTER(Input),I)
+_hit=bind('hit_box',I,c.POINTER(c.c_double),I,c.c_double,c.c_double,I)
+_key=bind('menu_key',c.c_char_p,c.c_char_p,I,I,I,c.POINTER(I))
+
+def hit(rows,x,y,reverse=True):
+    coords=(c.c_double*(4*len(rows)))(*(v for row in rows for v in row[:4]))
+    i=_hit(coords,len(rows),x,y,reverse)
+    return rows[i] if i>=0 else None
+
+def menu_key(page,scan,focus,saved):
+    value=I()
+    op=_key(page.encode(),scan,focus,bool(saved),c.byref(value))
+    if op:return op.decode(),value.value
+
+_parse=bind('parse_people',I,c.c_char_p,I,c.POINTER(I))
+_place=bind('place_staff',I,c.POINTER(I),I,I)
+renewal=bind('renewal',I,I,I,I,I,I)
+
+def people(data,drivers):
+    count,size=(59,10) if drivers else (76,8)
+    buf=(I*(count*size))()
+    if b'\0' in data or not _parse(data,drivers,buf):
+        raise ValueError('Database del personale non valido')
+    return [buf[i:i+size] for i in range(0,len(buf),size)]
+
+def place(heads,i,k):
+    buf=(I*5)(*(-1 if j is None else j for j in heads))
+    if not _place(buf,i,k):raise ValueError('Incarico non valido')
+    heads[:]=[None if j==-1 else j for j in buf]
+
+import os,json
+S=c.c_char_p
+_load=bind('load_game',I,S,I,c.POINTER(S),P)
+_save=bind('save_game',I,S,I,S,P)
+def roster_buffer(pairs):
+    if pairs is None:return None
+    if len(pairs)!=19 or any(len(row)!=2 for row in pairs):raise ValueError('Organico non valido')
+    return (I*38)(*(i for row in pairs for i in row))
+
+def load(path,pairs=None):
+    data=S()
+    err=_load(os.fsencode(path),path.name=='carriera.json',c.byref(data),roster_buffer(pairs))
+    if err:raise OSError(err,os.strerror(err),path)
+    return json.loads(data.value)
+
+def save(path,state,pairs=None):
+    data=json.dumps(state,ensure_ascii=False,allow_nan=False).encode()
+    err=_save(os.fsencode(path),path.name=='carriera.json',data,roster_buffer(pairs))
+    if err:raise OSError(err,os.strerror(err),path)
+
+M=c.c_int64
+MP=c.POINTER(M)
+generated_salary=bind('generated_pay',I,I,I,I,I)
+draw_salary=bind('draw_salary',I,c.POINTER(c.c_uint32),I,I)
+_costs=bind('driver_costs',None,MP,I,I,MP)
+_payroll=bind('payroll',M,MP,I)
+_forecast=bind('forecast',None,MP,I,MP)
+_balance=bind('balance',None,MP,MP,I,M,M,MP)
+
+def costs(data,months,champion):
+    out=(M*6)()
+    _costs((M*8)(*data),months,champion,out)
+    return [tuple(out[:3]),tuple(out[3:])]
+
+def payroll(values):
+    pay=list(values)
+    return _payroll((M*len(pay))(*pay),len(pay))
+
+def forecast(months,values):
+    out=(M*5)()
+    _forecast((M*11)(*values),months,out)
+    return tuple(out)
+
+def balance(budget,rows,initial,principal):
+    payments=[v for row in rows for v in row[:2]]
+    out=(M*3)()
+    _balance((M*5)(*budget),(M*len(payments))(*payments),len(payments),initial,principal,out)
+    return tuple(out)
+
+_close_month=bind('close_month',None,M,I,M,M,M,M,MP)
+def close_month(*args):
+    out=(M*5)()
+    _close_month(*args,out)
+    return list(out)
+
+_quote=bind('part_quote',I,c.POINTER(I),c.POINTER(I),I,I,I,I,I,c.POINTER(I))
+def part_quote(limits,team,engineer,material,setting,project=1,supplier=1):
+    out=(I*3)()
+    if not _quote((I*4)(*limits),(I*8)(*team),engineer,material,setting,project,supplier,out):
+        raise ValueError('Parametri di produzione non validi')
+    return tuple(out)
+
+_inventory=bind('inventario317',I,I,c.POINTER(I),I,c.POINTER(I),I)
+def inventory(day,rows):
+    if len(rows)>65535 or any(len(row)!=11 or any(type(v)!=int or not -2**31<=v<2**31 for v in row) for row in rows):
+        raise ValueError('Ordini fuori intervallo')
+    buf=(I*(11*len(rows)))(*(v for row in rows for v in row))
+    capacity=sum(row[2] for row in rows)
+    if capacity<0 or capacity>65535:raise ValueError("Capacità magazzino")
+    out=(I*(capacity*7))()
+    count=_inventory(day,buf,len(rows),out,capacity)
+    if count<0:raise ValueError('Ordini incompatibili con la data di carriera')
+    return [tuple(out[k:k+7]) for k in range(0,count*7,7)]
+
+_summary=bind('contract_summary',I,c.POINTER(M),c.POINTER(M))
+def contract_summary(values):
+    if len(values)!=12 or any(type(v)!=int or abs(v)>10**15 for v in values):
+        raise ValueError('Dati contrattuali non validi')
+    out=(M*7)()
+    if not _summary((M*12)(*values),out):raise ValueError('Importi fuori intervallo')
+    return tuple(out)
+
+_garage=bind('garage320',I,P,I,P,I,I,I,P)
+def garage(units,rows,change=None):
+    if (type(rows)!=list or len(rows)!=3 or len(units)>65535 or
+        any(type(row)!=list or len(row)!=9 for row in rows)):
+        raise ValueError('Configurazione vetture non valida')
+    ids=[v for row in rows for v in row]
+    if any(type(v)!=int or not 0<=v<=len(units) for v in ids):
+        raise ValueError('Matricola non valida')
+    if change is not None and any(type(v)!=int or not 0<=v<=65535 for v in change):
+        return None
+    slots=(I*27)(*ids)
+    types=(I*len(units))(*(u.indice if u.presente else -1 for u in units))
+    out=(I*(9+len(units)))()
+    result=_garage(types,len(units),slots,*(change or (-1,0,0)),out)
+    if result<0:raise ValueError('Pezzo incompatibile, occupato o non consegnato')
+    if result==0:return None
+    return [slots[i:i+9] for i in range(0,27,9)],out[:9],out[9:]
+
+season_date=bind('season_date',I,I,I)
+settlement_month=bind('settlement_month',I,I)
+_move=bind('season_move',I,I,P,I,I,P,I,P)
+def season_move(day,races,step=-1,target=0,due=()):
+    if len(races)!=17:raise ValueError('Attesi 17 GP')
+    out=(I*4)()
+    if not _move(day,(I*17)(*races),step,target,(I*len(due))(*due),len(due),out):
+        raise ValueError('Calendario 1997 non valido')
+    return tuple(out)
+
+_technical=bind('tecnica323',I,S,I,c.c_uint32,I,I,I,P,P,P)
+def technical(data,seed,months,team,levels,years=0):
+    rules=(I*56)()
+    rivals=(c.c_float*48)()
+    if len(levels)<12 or _technical(data,len(data),seed,months,team,years,(I*12)(*levels[:12]),rules,rivals):
+        raise ValueError('Tabelle tecniche incompatibili')
+    def limits(k):
+        return rules[k]/1000,[rules[j:j+3] for j in range(k+1,k+28,3)]
+    return limits(0),limits(28),[rivals[j:j+4] for j in range(0,48,4)]
+
+_laps=bind('prova324',I,S,I,I,I,I,P,P,P)
+def laps(data,team,driver,gp,setup,bonus):
+    out=(c.c_double*6)()
+    if _laps(data,len(data),team,driver,gp,(I*6)(*setup),(I*9)(*bonus),out):
+        raise ValueError('Prova in pista non riuscita')
+    return tuple(out)
+
+_weekend=bind('weekend333',I,S,I,I,I,c.c_uint32,P,P,P,P,P,P)
+def weekend(data,gp,phase,seed,rows,racks=None,stint=None,fuel=None,monitor=None):
+    if len(rows)!=24 or any(len(row)!=19 for row in rows):raise ValueError('Iscritti non validi')
+    buf=(I*(24*19))(*(v for row in rows for v in row))
+    out=(I*(24*7))()
+    if racks is not None and (len(racks)!=2 or any(len(r)!=26 for r in racks)):raise ValueError('Treni')
+    raw=(I*52)(*(v for r in racks for v in r)) if racks is not None else None
+    if stint is None:stint=[12,12] if phase==1 else [3,3]
+    tank=(I*10)(*(fuel if fuel is not None else stint))
+    console=(I*941)(*(monitor or []))
+    count=_weekend(data,len(data),gp,phase,seed,buf,out,raw,(I*2)(*stint),tank,console)
+    if monitor is not None:monitor[:]=console[:]
+    if fuel is not None:fuel[:]=tank[:]
+    if not 1<=count<=24:raise ValueError('Sessione non completata')
+    if raw is not None:racks[:]=[raw[:26],raw[26:]]
+    width=7 if phase==2 else 3
+    return [out[i:i+width] for i in range(0,width*count,width)]
+
+_damage=bind('danni332',I,c.c_uint32,P,P)
+def damage(seed,types,values):
+    if len(types)!=8 or len(values)!=8:raise ValueError('Tipi incidente')
+    buf=(I*8)(*values)
+    if _damage(seed,(I*8)(*types),buf)<0:raise ValueError('Danni')
+    return buf[:]
+
+reputation=bind('reputazione334',c.c_float,c.c_float,I,I,I,c.c_uint)
+_ads=bind('pubblicita334',I,P,P,I,I,I,I,P)
+def advertising(table,slots,level,target,mood,years):
+    out=(I*2)()
+    mask=(I*56)(*(int(j in slots) for j in range(56)))
+    grade=_ads((I*86)(*table),mask,level,target,mood,years,out)
+    if not grade:raise ValueError('Dati pubblicità')
+    return grade,*out
+
+_market336=bind('mercato336',I,c.c_uint,I,P,P,P,P,P)
+def rival_market(seed,team,roster,levels,drivers,reserved):
+    skills=(I*236)(*(v for p in drivers for v in (p.talent,p.experience,p.focus,p.form)))
+    mask=(I*59)(*(int(i in reserved) for i in range(59)))
+    out=(I*38)()
+    if not _market336(seed,team,roster_buffer(roster),(I*19)(*levels),skills,mask,out):
+        raise ValueError('Mercato rivali incompleto')
+    return [out[2*j:2*j+2] for j in range(19)]
+
+_pilot337=bind('pilota337',I,c.c_uint,I,I,I,P)
+def life(seed,age=0,focus=0,mode=0):
+    out=(I*16)()
+    v=_pilot337(seed,age,focus,mode,out)
+    return list(out) if mode==2 else v
+
+_performance=bind('prestazione338',I,c.c_uint,I,I,I,I,P)
+def performance(seed,points,retired,level,managed,driver):
+    stats=(I*3)(driver.experience,driver.motivation,driver.form)
+    if not _performance(seed,points,retired,level,managed,stats):
+        raise ValueError('Risultato non valido')
+    return list(stats)
+
+engineer_level=bind('tecnico339',I,c.c_uint,I,I,I)
+pit_delay=bind('ritardo339',I,I,I)

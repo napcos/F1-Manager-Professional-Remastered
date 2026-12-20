@@ -1,0 +1,521 @@
+"""Trasferta 1997. Le matricole restano legate al lotto di origine."""
+from PIL import Image,ImageDraw,ImageOps
+from hd import face
+from classic import italic
+import production,weekend,struct,time,prove,sinistri
+
+SCREENS=('rampa','carico','gomme','vetture','viaggio','ufficio_gp','box_gp','tattica_gp','monitor_gp')
+AIR=(0,1,2,6,15)
+# Centri delle aree sulla vista dall'alto della vettura nel PCX 90.
+AREAS=((405,366),(205,320),(374,352),(307,360),(273,325),(336,344),(342,378),(241,362),(256,343))
+def capacity(a):
+    t=len(a.lap_data)-19*1212+a.team*1212
+    def field(p):return struct.unpack_from('<I',a.lap_data,t+p)[0]
+    return a.volumes[0]*sum(field(352+20*j)==5 and field(348+20*j)==0 for j in range(1,25))
+
+def volume(a):
+    c=a.cargo
+    units=production.warehouse(a)
+    return 300*sum(c['cars'])+a.volumes[1]*sum(map(sum,c['tyres']))+sum(a.volumes[2+units[k-1].indice] for k in c['parts'])
+
+def ready(a):
+    c=a.cargo
+    if sum(c['cars'])<2:return 'Carica almeno due vetture'
+    if any(sum(row[:4])!=9 or not row[4] for row in c['tyres']):return 'Gomme incomplete'
+    if volume(a)>capacity(a):return 'Trasporto completo'
+    if a.season.today!=a.season.dates[c['gp']]:return 'In attesa della partenza'
+    return ''
+
+def restore(a,c):
+    a.cargo=None
+    if c is None:return
+    if type(c)!=dict or type(c.get('gp'))!=int or c['gp']!=a.season.upcoming() or type(c.get('away'))!=bool:
+        raise ValueError('Trasferta non valida')
+    cars,tyres,parts=c.get('cars'),c.get('tyres'),c.get('parts')
+    if type(cars)!=list or len(cars)!=3 or any(type(v)!=bool for v in cars):raise ValueError('Vetture')
+    if 'seats' in c:
+        pair=c['seats']
+        if type(pair)!=list or len(pair)!=2 or any(type(i)!=int or i not in range(3) or not cars[i] for i in pair) or pair[0]==pair[1]:raise ValueError('Assegnazione vetture')
+    if type(c.get('service_min',0))!=int or c.get('service_min',0)<0:raise ValueError('Tempi box')
+    if type(tyres)!=list or len(tyres)!=2:raise ValueError('Gomme')
+    for row in tyres:
+        if type(row)!=list or len(row)!=5 or any(type(v)!=int or not 0<=v<=10000 for v in row) or sum(row[:4])>9 or sum(bool(v) for v in row[:4])>2:
+            raise ValueError('Treni non validi')
+    free={u.id for u in production.warehouse(a) if u.presente}
+    for r in a.fitted:free.difference_update(r)
+    if type(parts)!=list or any(type(k)!=int or k not in free for k in parts) or len(set(parts))!=len(parts):raise ValueError('Ricambi')
+    import treni
+    if type(c.get('skip',[]))!=list or any(type(v)!=int or v not in (0,1,2,4) for v in c.get('skip',[])):raise ValueError('Sessioni')
+    for key in ('practice','requested','loaded'):
+        values=c.get(key,[3,3])
+        if type(values)!=list or len(values)!=2 or any(type(v)!=int or not 1<=v<=32 or (key=='practice' and v<3) for v in values):raise ValueError('Piano box')
+    if type(c.get('wait_ms',0))!=int or not 0<=c.get('wait_ms',0)<max(weekend.LIMITS):raise ValueError('Attesa')
+    style=c.get('style',[0,0])
+    if type(style)!=list or len(style)!=2 or any(type(v)!=int or v not in range(-100,101,20) for v in style):raise ValueError('Stile')
+    state=c.get('live',[1,0,0])
+    if type(state)!=list or len(state)!=3 or any(type(v)!=int or not 0<=v<=32 for v in state) or not state[0] or 1 in state[1:]:raise ValueError('Monitor')
+    treni.validate(c)
+    a.cargo=c
+    if volume(a)>capacity(a) or (c['away'] and ready(a)):raise ValueError('Carico non valido')
+
+def move(a,uid):
+    c=a.cargo
+    if uid in c['parts']:c['parts'].remove(uid);return
+    units=production.warehouse(a)
+    if not 1<=uid<=len(units):return
+    unit=units[uid-1]
+    if unit.presente and not any(uid in r for r in a.fitted) and volume(a)+a.volumes[2+unit.indice]<=capacity(a):
+        c['parts'].append(uid)
+
+def automatic(a):
+    c=a.cargo
+    c['cars']=[True]*3
+    c['parts']=[]
+    for j in range(2):
+        tyre=a.setups.get(str(2*c['gp']+j),[30,30,9,2])[3]
+        slick=tyre-1 if tyre!=5 else 1
+        row=[0,0,0,0,1]
+        row[slick]=6;row[2 if slick!=2 else 1]=3
+        c['tyres'][j]=row
+    units=sorted(production.warehouse(a),key=lambda u:-u.qualita)
+    for u in units:move(a,u.id)
+
+def enter(a):
+    gp=a.season.upcoming()
+    if gp is None:a.screen='calendar';return
+    a.track=gp
+    if weekend.entry(a,gp):
+        weekend.open_gp(a,gp);return
+    if not a.cargo or a.cargo['gp']!=gp:
+        a.cargo=dict(gp=gp,away=False,cars=[False]*3,tyres=[[0]*5 for _ in range(2)],parts=[],auto=False)
+    if a.cargo['away']:a.screen='ufficio_gp';return
+    a.screen='rampa';a.load_part=0;a.stars=1;a.offsets=[0,0];a.inspect=(0,0)
+    if a.season.today==a.season.dates[gp] and not a.cargo['auto'] and a.engineers.heads[4] is not None:
+        automatic(a);a.cargo['auto']=True;a.store()
+
+def seats(a):
+    cars=a.cargo['cars']
+    return a.cargo.get('seats',[i if cars[i] else 2 for i in range(2)])
+
+def items(a,side):
+    return [u for u in production.warehouse(a) if u.presente and u.indice==a.load_part and
+            (u.id in a.cargo['parts'])==bool(side) and not any(u.id in r for r in a.fitted)]
+
+def action(a,cmd,n):
+    c=a.cargo
+    a.box_notice=''
+    if a.screen=='monitor_gp':return weekend.advance(a,cmd,n)
+    if cmd=='reload':
+        if a.engineers.heads[4] is not None and a.season.today==a.season.dates[c['gp']] and not c['auto']:
+            automatic(a);c['auto']=True;a.store()
+        a.screen='carico';return
+    if cmd=='cycle':a.load_part+=n;return
+    if cmd=='arrive':a.screen='ufficio_gp';return
+    if a.screen in ('ufficio_gp','tattica_gp'):
+        a.gp_index=c['gp']
+        w=weekend.entry(a,c['gp'])
+        step=weekend.stage(w)
+        if cmd=='wait_track' and step<5 and a.screen=='tattica_gp':
+            delay=c.get('wait_ms',0)+60000
+            if weekend.elapsed(w,step)+delay<weekend.LIMITS[step]:
+                c['wait_ms']=delay
+                a.store()
+            return
+        if cmd=='live':return weekend.live(a)
+        if cmd=='style':
+            i,j=divmod(n,2)
+            v=c.setdefault('style',[0,0])
+            v[i]=max(-100,min(100,v[i]+20*(2*j-1)))
+            a.store();return
+        if cmd=='scroll_gp':a.gp_scroll=(getattr(a,'gp_scroll',0)+n)%24;return
+        if cmd=='tactic' and step<5:
+            a.screen='tattica_gp';return
+        if cmd=='tactic' and step==5:weekend.open_gp(a,c['gp']);a.gp_view=3;return
+        if cmd=='gp_run':
+            a.gp_scroll=0
+            return weekend.action(a,cmd,n)
+        if cmd=='skip' and n in (0,1,2,4) and n>=step:
+            marked=c.setdefault('skip',[])
+            if n in marked:marked.remove(n)
+            else:marked.append(n)
+            a.store();return
+        if cmd in ('fuel','refuel') and step<5:
+            totals=weekend.plan(w) if step==3 else c.get('practice',[3,3])
+            loaded=c.setdefault('loaded',[v or 3 for v in totals])
+            requested=c.setdefault('requested',loaded[:])
+            if cmd=='fuel':
+                i,j=divmod(n,2)
+                requested[i]=max(1,min(32,requested[i]+2*j-1))
+            else:loaded[n]=requested[n]
+            a.store();return
+        if cmd=='laps' and step in (0,1,2,4):
+            i,j=divmod(n,2)
+            v=c.setdefault('practice',[3,3])
+            v[i]=max(3,min(32,v[i]+2*j-1))
+            a.store();return
+        if cmd=='laps' and step==3:
+            i,j=divmod(n,2)
+            v=weekend.plan(w)
+            choices=[0]+list(range(3,weekend.remaining(w)[i]+1))
+            v[i]=choices[max(0,min(len(choices)-1,choices.index(v[i])+2*j-1))]
+            w['plan']=v;a.store();return
+    if cmd=='adjust' and a.screen=='box_gp' and a.boxcar in seats(a):
+        row=a.setups.setdefault(str(2*c['gp']+seats(a).index(a.boxcar)),list(prove.BASE))
+        k,j=divmod(n,2)
+        lo,hi,delta=prove.LIMITS[k]
+        row[k]=max(lo,min(hi,row[k]+delta*(2*j-1)))
+        a.store();return
+    if cmd=='gp_sessions':weekend.open_gp(a,c['gp']);return
+    if cmd=='boxes':
+        a.screen='box_gp';a.load_part=0;a.offsets=[0,0];a.boxcar=seats(a)[0];return
+    if cmd=='boxcar' and n in range(3) and c['cars'][n]:a.boxcar=n;return
+    if a.screen=='box_gp':
+        car=a.boxcar
+        pair=seats(a)
+        if cmd=='assign' and n in (0,1) and car not in pair and c['cars'][car] and not sinistri.faults(a,car):
+            pair[n]=car;c['seats']=pair;a.store();return
+        if cmd=='repair' and n in sinistri.faults(a,car):
+            return sinistri.repair(a,sinistri.key(a,car,n),n)
+        if cmd=='restore_spare' and n in c['parts']:
+            return sinistri.repair(a,str(n),sinistri.TYPES[production.warehouse(a)[n-1].indice])
+    if cmd=='swap':
+        if a.screen!='box_gp' or n not in c['parts'] or str(n) in a.wear or not c['cars'][a.boxcar]:return
+        idx=production.warehouse(a)[n-1].indice
+        if not sinistri.spend_time(a,2):return
+        old=a.fitted[a.boxcar][idx]
+        c['parts'].remove(n)
+        if old:c['parts'].append(old)
+        a.fitted[a.boxcar][idx]=n
+    elif cmd=='return_gp':a.screen='ufficio_gp';return
+    elif cmd=='return':
+        a.screen={'carico':'rampa','gomme':'carico','vetture':'carico','box_gp':'ufficio_gp','tattica_gp':'ufficio_gp'}.get(a.screen,'office')
+        return
+    elif cmd=='calendar':a.screen='calendar';return
+    elif cmd=='advance_load':
+        if a.season.today<a.season.dates[c['gp']]:
+            a.mail.advance(a,0,direct=True)
+            if a.screen!='mail':
+                enter(a)
+                if a.screen=='rampa':a.screen='carico'
+        return
+    elif cmd=='load_page':a.screen=('carico','gomme','vetture')[n];return
+    elif cmd=='load_part':a.screen='carico';a.load_part=n;a.offsets=[0,0];return
+    elif cmd=='inspect':a.inspect=divmod(n,9);return
+    elif cmd=='stars':a.stars=n;return
+    elif cmd=='scroll':
+        j=n//2
+        a.offsets[j]=max(0,min(max(0,len(items(a,j))-2),a.offsets[j]+(1 if n%2 else -1)));return
+    elif cmd=='move':move(a,n)
+    elif cmd=='bulk':
+        for u in items(a,n):
+            if (u.qualita<=a.stars if n else u.qualita>=a.stars):move(a,u.id)
+    elif cmd=='car':
+        if c['cars'][n] or volume(a)+300<=capacity(a):c['cars'][n]=not c['cars'][n]
+    elif cmd=='tyre':
+        j,k=divmod(n//2,5);row=c['tyres'][j]
+        if n%2:
+            if volume(a)+a.volumes[1]>capacity(a):return
+            if k<4 and (sum(row[:4])>=9 or (not row[k] and sum(bool(x) for x in row[:4])>=2)):return
+            row[k]+=1
+        elif row[k]:row[k]-=1
+    elif cmd=='depart' and not ready(a) and not c['away']:
+        c['away']=True;a.screen='viaggio';a.arrival=time.monotonic()+2.5
+    else:return
+    a.store()
+
+def draw(a,W,H):
+    c=a.cargo;gp=c['gp'];page=a.screen
+    pic={'rampa':22,'carico':90,'vetture':91,'gomme':92,'viaggio':52 if gp in AIR else 51,'ufficio_gp':49,'tattica_gp':49,'monitor_gp':49,'box_gp':91}[page]
+    src=a.skin.pcx[pic]
+    u=min(W/640,H/480)
+    def xy(x,y):return round(W/2+(x-320)*u),round(H/2+(y-240)*u)
+    def box(x,y,w,h):return (*xy(x,y),*xy(x+w,y+h))
+    l,t,r,b=box(0,0,640,480)
+    out=Image.new('RGB',(W,H),'#18191a')
+    # Mantieni le proporzioni e prolunga ai lati solo i margini dello sfondo.
+    if l>0 and page in ('rampa','viaggio','ufficio_gp','tattica_gp','monitor_gp'):
+        from PIL import ImageFilter
+        margin=ImageOps.fit(src,(W,H)).filter(ImageFilter.GaussianBlur(max(6,round(10*u))))
+        out=Image.blend(out,margin,0.43)
+    elif l>0:
+        for x,start in [(0,0),(r,615)]:
+            out.paste(src.crop((start,0,start+25,480)).resize((l+1,b-t)),(x,t))
+    out.paste(src.resize((r-l,b-t),Image.Resampling.LANCZOS),(l,t))
+    d=ImageDraw.Draw(out)
+    gold='#ffcb56';dark='#17191a';green='#126718'
+    def fill(x,y,w,h,color):d.rectangle(box(x,y,w,h),fill=color)
+    def text(x,y,label,size=10,col='white',width=140):
+        fs=max(7,round(size*u))
+        while fs>7 and face(fs).getlength(label)>width*u:fs-=1
+        d.text(xy(x,y),label,font=face(fs),anchor='mm',fill=col,stroke_width=max(1,round(u*.6)),stroke_fill='black')
+    def hit(x,y,w,h,cmd,n=0):a.buttons.append((*box(x,y,w,h),(cmd,n)))
+    def btn(x,y,w,h,label,cmd,n=0,color='#434647',size=10):
+        d.rounded_rectangle(box(x,y,w,h),max(2,round(4*u)),fill=color,outline='#959894',width=max(1,round(u)))
+        text(x+w/2,y+h/2,label,size,width=w-3)
+        if cmd:hit(x,y,w,h,cmd,n)
+    def stamp():
+        text(486,26,a.season.today.strftime('%d.%m.%Y'),11,width=100)
+    if page=='viaggio':
+        hit(0,0,640,480,'arrive');return out
+    if page=='rampa':
+        btn(430,409,99,23,'Indietro','return')
+        btn(532,409,103,23,'Ricarica','reload')
+        fill(0,441,640,39,dark)
+        for i,(name,cmd,n) in enumerate([('Ufficio','return',0),('Design','department',2),('Fabbrica','department',0),('Tunnel','department',3),('Assembl.','department',4),('Magazzino','inventory',0),('Partenza','load_page',0)]):
+            btn(2+91*i,444,89,20,name,cmd,n,green if i==6 and not ready(a) else '#761c16' if i==6 else '#313334')
+        return out
+    stamp()
+    def lights(trace,now):
+        w=weekend.entry(a,gp)
+        rows=(w or weekend.prepare(a,gp))['rows']
+        fill(103,434,433,42,dark)
+        count=0
+        for j in range(11):
+            idx=2*j
+            active=sum(trace[p]<=now<trace[p+1] for p in range(748+6*idx,748+6*idx+12,2))
+            count+=active
+            x=108+39*j
+            text(x+17,462,a.teams[rows[2+idx][0]][:5],8,width=36)
+            d.ellipse(box(x+13,440,9,9),fill='#ff3129' if active else '#3f4749')
+        return count
+    if page=='monitor_gp':
+        state=c['live']
+        fill(101,10,443,415,dark)
+        now=a.samples[196]+max(weekend.duration(a.samples,i,min(state[0],state[i+1] or a.targets[i])) for i in range(2))
+        count=lights(a.samples,now)
+        text(320,30,'MONITOR    '+weekend.clock(a.samples[197]-now)+f'    •    {count} avversari in pista',14,gold,410)
+        for i,total in enumerate(a.targets):
+            x=110+214*i
+            fill(x,54,205,296,'#282c2e')
+            fill(x,54,205,30,'#20376a')
+            text(x+102,69,a.drivers[a.pair[i]],13,width=194)
+            end=state[1+i] or total
+            lap=min(state[0],end)
+            empty=a.tank[6+i] and lap>a.tank[8+i]
+            status='Serbatoio vuoto' if empty else 'Ai box' if lap==end else 'Rientro richiesto' if state[1+i] else 'Giro di uscita' if lap==1 else 'In pista'
+            if lap==end and a.samples[306+i]:status=('','Tempo scaduto','Incidente')[a.samples[306+i]]
+            text(x+102,110,status,12,gold,190)
+            if total and not empty:
+                off=98*i+2+3*(lap-1)
+                ms,fuel,life=a.samples[off:off+3]
+                text(x+102,145,f'Giro {lap} / {end}',13)
+                text(x+102,181,prove.clock(ms/1000),17)
+                text(x+102,224,f'Benzina   {fuel/10000:.1f} L',12)
+                text(x+102,253,f'Gomme   {life}%',12)
+                delay=a.samples[242+32*i+lap-1]
+                if delay:text(x+102,276,f'Traffico  +{delay/1000:.3f} s',10,gold)
+                if lap<end and not state[1+i]:btn(x+25,295,155,28,'Garage','recall',i)
+        btn(110,375,198,30,'Giro successivo','next_lap',0,green,12)
+        btn(323,375,207,30,'Completa uscita','finish_live',0,'#434647',12)
+        return out
+    if page=='tattica_gp':
+        w=weekend.entry(a,gp)
+        step=weekend.stage(w)
+        totals=weekend.plan(w) if step==3 else c.get('practice',[3,3])
+        loaded=c.get('loaded',[v or 3 for v in totals])
+        requested=c.get('requested',loaded)
+        fill(101,10,443,415,dark)
+        now=weekend.elapsed(w,step)+c.get('wait_ms',0)
+        count=lights(weekend.forecast(a,w,step),now)
+        text(208,30,weekend.NAMES[step]+'   '+weekend.clock(weekend.LIMITS[step]-now),13,gold,190)
+        text(352,30,f'{count} in pista',11,width=90)
+        if now+60000<weekend.LIMITS[step]:btn(408,17,125,25,'Attendi 1 min','wait_track')
+        for i,total in enumerate(totals):
+            x=110+214*i
+            fill(x,54,205,296,'#282c2e')
+            fill(x,54,205,30,'#20376a')
+            text(x+102,69,a.drivers[a.pair[i]],13,width=194)
+            text(x+102,103,'Giri veloci',11,gold)
+            text(x+102,130,str(total-2) if total else 'Box',15)
+            if sinistri.faults(a,seats(a)[i]):text(x+102,158,'Danni • fermo ai box',11,'#ff6868')
+            else:text(x+102,158,f'{total} giri totali' if total else 'Resta al garage',11)
+            text(x+102,193,'Autonomia in giri',11,gold)
+            text(x+102,220,str(requested[i]),15,'#ff5858' if requested[i]!=loaded[i] else 'white')
+            for k,cmd in enumerate(('laps','fuel')):
+                for j,label in enumerate(('−','+')):
+                    btn(x+12+j*148,117+90*k,32,26,label,cmd,2*i+j)
+            btn(x+25,245,155,27,'Automatico','refuel',i,green,12)
+            text(x+102,295,f'Carico per {loaded[i]} giri',11)
+            if total>loaded[i]:text(x+102,324,'Autonomia insufficiente',11,'#ff6868',194)
+            elif step==3:text(x+102,324,f'Giri disponibili  {weekend.remaining(w)[i]}',11,gold)
+            style=c.get('style',[0,0])[i]
+            btn(x+12,355,30,25,'−','style',2*i)
+            text(x+102,367,f'Stile {style:+d}',11,gold,112)
+            btn(x+160,355,30,25,'+','style',2*i+1)
+        if step not in c.get('skip',[]) and any(totals):
+            btn(367,394,161,24,'Via giro per giro','live',0,green,11)
+        btn(110,394,75,24,'Gomme','tyres')
+        btn(188,394,74,24,'Garage','boxes')
+        btn(265,394,99,24,'Appuntamenti','return_gp')
+        return out
+    if page=='ufficio_gp':
+        w=weekend.entry(a,gp)
+        step=weekend.stage(w)
+        rain=w['rows'][0][7] if w else a.setups.get(str(gp*2),prove.BASE)[5]
+        fill(114,60,123,89,dark)
+        text(176,75,'METEO',11,gold)
+        text(176,100,'Pioggia' if rain else 'Asciutto',13)
+        text(176,131,a.pages[0][gp],11,gold,116)
+        track=a.skin.maps[gp].copy()
+        track.thumbnail((round(126*u),round(90*u)))
+        out.paste(track,xy(468-track.width/u/2,104-track.height/u/2),track if track.mode=='RGBA' else None)
+        if w:
+            results=weekend.tables(w)
+            last=max(results)
+            text(310,66,weekend.NAMES[last],10,gold)
+            offset=getattr(a,'gp_scroll',0)%24
+            for k,line in enumerate(results[last][offset:offset+6]):
+                text(281,80+k*12,str(offset+k+1)+' '+a.drivers[line[0]],9,width=68)
+                text(346,80+k*12,prove.clock(line[1]/1000) if line[1] else '—',9,width=52)
+            hit(375,56,17,42,'scroll_gp',-6)
+            hit(375,106,17,46,'scroll_gp',6)
+        for i,y in enumerate((166,201,241,276,316,351)):
+            if i<step:fill(433,y+1,26,26,dark);text(446,y+14,'OK',10,gold)
+            elif i in (0,1,2,4):
+                hit(431,y,30,29,'skip',i)
+                if i in c.get('skip',[]):
+                    fill(433,y+1,26,26,dark);text(446,y+14,'X',19,'#ff4537')
+            if i==step:
+                label='Fine' if i==3 and not any(weekend.plan(w)) else 'Via'
+                btn(466,y,65,28,label,'gp_run',i,green,14)
+        if step==3:
+            for i,v in enumerate(weekend.plan(w)):
+                x=105+218*i
+                btn(x,440,28,26,'−','laps',2*i)
+                text(x+106,453,f'Pilota {i+1}   {v} / {weekend.remaining(w)[i]} giri',11,width=149)
+                btn(x+184,440,28,26,'+','laps',2*i+1)
+        for x,label,cmd in [(110,'Statistiche','gp_sessions'),(213,'Gomme','tyres'),(329,'Garage','boxes'),(432,'Tattica','tactic')]:
+            btn(x,401,100,21,label,cmd)
+        return out
+    if page in ('vetture','box_gp'):
+        for i in range(3):
+            y=55+105*i
+            btn(401,y+2,35,30,'12T'[i],'car' if page=='vetture' else ('boxcar' if c['cars'][i] else None),i,'#bba42b' if c['cars'][i] else '#3f4040',16)
+            if page=='box_gp' and c['cars'][i]:
+                pair=seats(a)
+                faults=sinistri.faults(a,i)
+                fill(440,y,103,95,dark)
+                label='Pilota '+str(pair.index(i)+1) if i in pair else 'Riserva'
+                text(490,y+12,label+'  •  '+str(len(faults))+' danni',10,gold,98)
+                if i==a.boxcar and faults:
+                    t=faults[a.load_part%len(faults)]
+                    k=sinistri.key(a,i,t)
+                    cost,minutes=sinistri.quote(a,k,t)
+                    text(491,y+31,sinistri.NAMES[t],10,width=96)
+                    text(491,y+48,f'{a.wear[k]}%   {cost:,}',9,width=96)
+                    btn(442,y+61,98,23,f'Ripara  {minutes} min','repair',t)
+                elif i==a.boxcar and i not in pair:
+                    for j in range(2):btn(442,y+30+29*j,98,23,'Assegna pilota '+str(j+1),'assign',j)
+                elif i!=a.boxcar:btn(442,y+44,98,25,'Seleziona','boxcar',i)
+                else:text(490,y+51,'Pronta',11)
+            else:text(490,y+22,'A bordo' if c['cars'][i] else 'In sede',11)
+            for k,(x,z) in enumerate([(371,62),(182,20),(345,55),(265,56),(250,22),(277,43),(303,68),(213,65),(229,32)]):
+                hit(x,y+z,23,17,'inspect',9*i+k)
+        fill(103,371,337,60,dark)
+        fill(442,368,101,65,dark)
+        if page=='vetture':
+            j,i=a.inspect;uid=a.fitted[j][i]
+            text(270,385,'Vettura '+'12T'[j]+'   /   '+production.PARTS[i],12,gold,323)
+            text(270,411,('Pezzo #'+str(uid)+'   •   Qualità '+str(production.warehouse(a)[uid-1].qualita)) if uid else 'Componente di serie',11)
+            btn(447,384,90,20,'Indietro','return')
+            btn(447,407,90,20,'Annulla','return')
+        else:
+            if a.boxcar in seats(a):
+                setup=a.setups.get(str(2*gp+seats(a).index(a.boxcar)),prove.BASE)
+                for k,title in enumerate(('Ala ant.','Ala post.','Sospensioni')):
+                    x=94+152*k
+                    btn(x,440,24,24,'−','adjust',2*k)
+                    text(x+73,452,f'{title} {setup[k]}',11,width=94)
+                    btn(x+123,440,24,24,'+','adjust',2*k+1)
+            w=weekend.entry(a,gp)
+            step=weekend.stage(w)
+            remaining=weekend.clock(weekend.LIMITS[step]-weekend.elapsed(w,step)-c.get('wait_ms',0)) if step<5 else 'Pre-gara'
+            text(267,383,getattr(a,'box_notice','') or 'Vettura '+'12T'[a.boxcar]+'   •   '+remaining+'   •   Lavori '+str(c.get('service_min',0))+' min',11,gold,320)
+            btn(108,397,28,26,'‹','cycle',-1)
+            btn(406,397,28,26,'›','cycle',1)
+            if c['parts']:
+                uid=c['parts'][a.load_part%len(c['parts'])]
+                unit=production.warehouse(a)[uid-1]
+                if str(uid) in a.wear:
+                    cost,minutes=sinistri.quote(a,str(uid),sinistri.TYPES[unit.indice])
+                    btn(139,397,264,26,f'Ripara #{uid}   {cost:,}   {minutes} min','restore_spare',uid)
+                else:btn(139,397,264,26,'Monta '+production.PARTS[unit.indice]+' #'+str(uid)+'   2 min','swap',uid)
+            else:text(270,410,'Nessun ricambio')
+            btn(447,372,90,23,'Tipi di gomme','tyres')
+            btn(447,398,90,23,'Indietro','return_gp')
+        return out
+    if page=='gomme':
+        for j,row in enumerate(c['tyres']):
+            x=j*247
+            text(198+x,71,a.drivers[a.pair[j]],12,width=158)
+            for k in range(10):
+                lit=k<sum(row[:4]) if k<9 else row[4]>0
+                d.ellipse(box(x+125+15*k,135,7,7),fill='#2cdf4f' if lit else '#ba2125')
+            for k,n in enumerate(row):
+                y=156+26*k
+                btn(x+116,y,19,19,'−','tyre',j*10+2*k,'#7c1426')
+                btn(x+136,y,19,19,'+','tyre',j*10+2*k+1,'#7c1426')
+                text(x+181,y+10,str(n),11,gold,36)
+                text(x+246,y+10,('Slick '+'ABCD'[k] if k<4 else 'Pioggia'),10,width=70)
+        btn(435,300,103,23,'Indietro','return')
+        btn(435,325,103,23,'Annulla','return')
+    else:
+        fill(104,12,254,28,'#393938')
+        text(224,26,production.PARTS[a.load_part].upper(),16,'white',230)
+        hit(170,70,80,23,'bulk',0);hit(394,70,80,23,'bulk',1)
+        for i in range(5):
+            text(276+23*i,82,'★',16,gold if i<a.stars else '#565656')
+            hit(265+23*i,70,22,23,'stars',i+1)
+        for side in range(2):
+            x=111+218*side
+            data=items(a,side)
+            pos=min(a.offsets[side],max(0,len(data)-2))
+            fill(x+15,100,187,125,'#282a2b')
+            for j,unit in enumerate(data[pos:pos+2]):
+                y=102+j*62
+                px,py=AREAS[a.load_part]
+                px=max(215,min(px,401));py=max(323,min(365,py))
+                thumb=a.skin.pcx[91].crop((px-23,py-266,px+23,py-220))
+                left,top,right,bottom=box(x+18,y+3,52,52)
+                out.paste(thumb.resize((right-left,bottom-top),Image.Resampling.LANCZOS),(left,top))
+                text(x+44,y+47,f'#{unit.id:03}',9,gold)
+                hit(x+17,y,54,55,'move',unit.id)
+                text(x+135,y+15,production.PARTS[a.load_part],10,width=116)
+                text(x+135,y+37,'★'*unit.qualita or 'N/D',14,gold,116)
+                hit(x+72,y,124,55,'move',unit.id)
+            hit(x,98,14,54,'scroll',side*2);hit(x,166,14,61,'scroll',side*2+1)
+        fill(105,235,434,62,'#191919')
+        used,total=volume(a),capacity(a)
+        text(155,246,'Volume carico',9)
+        for i in range(27):fill(206+i*9,240,8,12,'#ffb531' if i*total<used*27 else '#443927')
+        text(493,246,'COMPLETO' if used>=total else f'{used} / {total}',9,gold,85)
+        labels=('Ala ant.','Ala post.','Musetto','Fiancate','Cofano','Scocca','Fondo','Post.','Serbatoio')
+        for k,name in enumerate(labels):
+            btn(106+k%5*60,258+k//5*20,58,18,name,'load_part',k,green if items_for(a,k) else '#802323',8)
+        btn(347,278,57,18,'Gomme','load_page',1,green if all(sum(r[:4])==9 and r[4] for r in c['tyres']) else '#802323',8)
+        for j in range(3):btn(438+j*34,261,32,31,'12T'[j],'load_page',2,'#ac9626' if c['cars'][j] else '#484848',16)
+        btn(434,300,104,22,'Vetture','load_page',2,'#103a79')
+        btn(434,324,104,22,'Gomme','load_page',1,'#103a79')
+    for k,(x,z) in enumerate(AREAS):
+        hit(x-12,z-9,24,17,'load_part',k)
+        if page=='carico' and k==a.load_part:
+            d.rounded_rectangle(box(x-12,z-9,24,17),round(4*u),outline='#ff5036',width=max(1,round(2*u)))
+    btn(109,407,101,22,'Setup','department',4)
+    btn(214,407,104,22,'Annulla','return')
+    reason=ready(a)
+    btn(321,407,103,22,'Partenza',None if reason else 'depart',0,'#424647' if reason else green)
+    if a.season.today<a.season.dates[gp]:
+        hit(433,11,106,28,'advance_load')
+        btn(433,351,105,24,'Data ›','advance_load')
+    else:
+        track=a.skin.maps[gp].copy()
+        track.thumbnail((round(99*u),round(56*u)))
+        out.paste(track,xy(436,369),track if track.mode=='RGBA' else None)
+    text(486,360 if a.season.today==a.season.dates[gp] else 396,a.pages[0][gp],10,gold,102)
+    fill(90,446,466,33,'#202223')
+    text(323,462,reason or 'Pronto per la partenza',12,gold,450)
+    return out
+
+def items_for(a,k):
+    units=production.warehouse(a)
+    return any(units[uid-1].indice==k for uid in a.cargo['parts'])
