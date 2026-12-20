@@ -80,6 +80,8 @@ class Mail:
         if a.cargo and a.cargo['gp']!=s.upcoming():a.cargo=None
         a.cash.settle(a)
         a.engineers.update(a)
+        import mercato_tecnici
+        mercato_tecnici.events(a.engineers,a)
         import tecnica
         tecnica.update(a)
         if s.market_due:a.market.resolve(a)

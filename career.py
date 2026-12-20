@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image,ImageDraw,ImageOps
 from offices import Offices
 from desk import Desk
-import contracts,market,engineers,pilot
+import contracts,market,engineers,pilot,mercato_tecnici
 from messages import Mail,draw_mail
 from season import Season,draw_calendar,office_clock,race_alert
 import forniture, annata, ricambio, risultati
@@ -86,6 +86,7 @@ class Career(Offices):
         state={'cash':self.cash.snapshot(),'staff_changes':self.engineers.changes,'market':self.market.history,'renewals':self.contracts.signed,'version':VERSION,'team':self.team,'pair':self.pair,'production':self.production,'forecast':self.forecast,'date':self.season.today.isoformat(),'read_mail':sorted(self.mail.read)}
         state["manufacturing"]=production.snapshot(self)
         if self.debuts:state["debuts"]=self.debuts
+        if self.engineers.modified:state["technical_market"]=mercato_tecnici.snapshot(self.engineers)
         if self.progress:state["progress"]=self.progress
         if self.rookies:state["rookies"]=self.rookies
         if self.retirement_checked:state["retiring"]=sorted(self.retiring)
@@ -158,7 +159,8 @@ class Career(Offices):
             ricambio.evolve(self)
             forniture.restore(self,data)
             self.cash=cash.Cash(self,data.get("cash"))
-            self.engineers.reset(self,data.get('staff_changes'))
+            self.engineers.reset(self,data.get('staff_changes'),data.get('technical_market'))
+            mercato_tecnici.events(self.engineers,self)
             self.contracts.load(self,data.get('renewals'))
             self.market=market.Market(self,data.get('market'))
             self.market.resolve(self)
@@ -286,7 +288,8 @@ class Career(Offices):
             return True
         self.desk.reset()
         if self.screen=='engineers':
-            if self.engineers.target is not None:self.engineers.target=None
+            if self.engineers.offer is not None:self.engineers.offer=None
+            elif self.engineers.target is not None:self.engineers.target=None
             else:self.screen=self.engineers.origin
             return True
         if self.screen=='mail':self.screen=self.mail.origin;return True

@@ -87,6 +87,9 @@ def advance(a,year):
     state.update(date=first.isoformat(),pair=roster[a.team],roster=roster,pay=pay,market=[],
                  renewals=renew,read_mail=[],forecast=None,manufacturing=m,deals=deals,history=a.history+[report])
     state['pending_retirements']=sorted(a.retiring)
+    import mercato_tecnici
+    state['technical_market']=mercato_tecnici.next_year(a.engineers,a)
+    state['staff_changes']=[]
     native.save(a.path,state,roster)
     a.refresh()
     a.start(next(j for j,r in enumerate(a.saves) if r[1]==a.path))

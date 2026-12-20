@@ -1,6 +1,6 @@
 """Archivio degli ingegneri e incarichi interni per carriera."""
-import native
-from dataclasses import dataclass,replace
+import native,mercato_tecnici
+from dataclasses import dataclass
 from datetime import date
 from messages import Notice
 from economy import money
@@ -32,14 +32,7 @@ class Directory:
         self.target=None
 
     def update(self,a):
-        day=a.season.today
-        for i,p in enumerate(self.original):
-            month=a.finance.engineer_terms[i][2]
-            years=day.year-1997+int(day.month>=month)-int(month==1)
-            employed=bool(p.team)
-            level=native.engineer_level(a.seed^(i+1)*2654435761,employed,years,p.rating)
-            self.people[i]=replace(p,age=p.age+years,rating=level,
-                experience=p.experience+years*employed,f1=p.f1+years*employed)
+        mercato_tecnici.update(self,a)
 
     def pit_staff(self,a):
         i=self.heads[4]
@@ -52,7 +45,8 @@ class Directory:
         title=sum(r[1] for r in terms) if champion else 0
         return [engineers,mechanics,title]
 
-    def reset(self,a,data=None):
+    def reset(self,a,data=None,state=None):
+        mercato_tecnici.setup(self,a,state)
         self.update(a)
         a.finance.staff=[row.copy() for row in self.base]
         self.heads=[None]*5
@@ -70,11 +64,21 @@ class Directory:
                 if day.year>=1997 and day<=a.season.today and self.valid(i,k):
                     self.move(i,k)
                     self.changes.append(row)
+        if state:
+            self.heads=state['heads'].copy()
+            taken=[j for j in self.heads if j is not None]
+            if len(self.heads)!=5 or len(taken)!=len(set(taken)) or any(not 0<=j<76 or self.people[j].team!=self.team for j in taken):
+                raise ValueError('Responsabili non validi')
+            self.changes=list(data or [])
         self.sync(a)
 
     def valid(self,i,k):
-        return (0<=i<len(self.people) and self.people[i].team==self.team and
-                0<=k<5 and self.heads[k]!=i)
+        if not (0<=i<len(self.people) and self.people[i].team==self.team and
+                0<=k<5 and self.heads[k]!=i):return False
+        proposed=self.heads.copy()
+        native.place(proposed,i,k)
+        return all(proposed[r[1]-1] is None or self.people[proposed[r[1]-1]].months<=12
+                   for r in self.future.values() if r[0]==self.team)
 
     def move(self,i,k):
         native.place(self.heads,i,k)
@@ -98,6 +102,7 @@ class Directory:
             key=lambda i:(-self.people[i].rating,self.people[i].name))
 
     def open(self,a,dept=-1,origin=None):
+        self.offer=None
         self.origin=origin or a.screen
         self.filter=0
         self.target=None
@@ -109,6 +114,10 @@ class Directory:
         a.screen='engineers'
 
     def action(self,a,cmd,n):
+        if cmd.startswith('tech_'):
+            if self.target is None:mercato_tecnici.action(self,a,cmd,n)
+            return
+        self.offer=None
         if cmd=='engineer_back':a.screen=self.origin
         elif cmd=='eng_filter':
             self.filter=n
@@ -167,7 +176,7 @@ def draw(a,btn,txt,d,rect,out):
     txt(1340,233,f'{p.age} anni',21,anchor='rm')
     txt(651,281,ROLES[p.role]+'   /   '+(a.teams[p.team-1] if p.team else 'Libero'),21,width=675)
     for k,(key,val) in enumerate([('Qualifica',str(p.rating)+' / 5'),('Esperienza',str(p.experience)+' anni'),('In Formula 1',str(p.f1)+' anni'),
-                                  ('Stipendio annuo',money(p.annual)),('Quota mensile',money(p.annual//12)),('Contratto iniziale',f'{p.months} mesi' if p.team else 'Libero')]):
+                                  ('Stipendio annuo',money(p.annual)),('Quota mensile',money(p.annual//12)),('Mesi residui',f'{p.months} mesi' if p.team else 'Libero')]):
         x=651+350*(k//3)
         y=340+48*(k%3)
         txt(x,y,key,17,'#d7cce3',162)
@@ -176,14 +185,13 @@ def draw(a,btn,txt,d,rect,out):
     txt(651,468,'Premio a punto   '+money(point),16,gold,323)
     txt(1001,468,'Costruttori   '+money(title),16,gold,325)
     d.line(rect(650,485,690,0),fill='#77766d')
-    if not own:
-        txt(651,537,'Reparto   /   '+job if p.team else 'Disponibile sul mercato',23,gold)
-        txt(651,608,'Le assunzioni esterne non sono ancora attive.',19)
-    elif e.target is None:
+    if e.target is None:mercato_tecnici.draw(e,a,btn,txt)
+    if not own or e.offer is not None:return
+    if e.target is None:
         txt(651,510,'Incarico   /   '+job,22,gold)
-        txt(651,553,'Seleziona il nuovo reparto per verificare lo spostamento.',17)
+        txt(651,541,'Seleziona il nuovo reparto per verificare lo spostamento.',17)
         for k,name in enumerate(DEPTS):
-            btn(647+233*(k%3),585+67*(k//3),222,52,name,'eng_target',k,e.heads[k]==i,18)
+            btn(647+233*(k%3),586+54*(k//3),222,46,name,'eng_target',k,e.heads[k]==i,18)
     else:
         k=e.target
         other=e.heads[k]

@@ -244,3 +244,11 @@ def performance(seed,points,retired,level,managed,driver):
 
 engineer_level=bind('tecnico339',I,c.c_uint,I,I,I)
 pit_delay=bind('ritardo339',I,I,I)
+
+_staff340=bind('tecnici340',I,c.c_uint,I,P,P)
+def staff_market(seed,managed,rows):
+    data=(I*(76*7))(*(v for row in rows for v in row))
+    out=(I*(76*4))()
+    if len(rows)!=76 or not _staff340(seed,managed,data,out):
+        raise ValueError('Mercato ingegneri')
+    return [out[i:i+4] for i in range(0,len(out),4)]

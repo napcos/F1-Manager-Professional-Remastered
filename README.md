@@ -1,6 +1,16 @@
 # F1-Manager-Professional-Remastered
 A rebuilt HD of a legendary manager F1 game
 
+# F1man 0.3.40 • Mercato degli ingegneri
+
+Compila con `make -j3 release ISO=/percorso/F1_PRO.iso` e avvia `./dist/F1man`. Conserva una copia dei salvataggi prima della migrazione.
+
+In Ingegneri scegli un tecnico e apri Negoziati o Rinnovo. Puoi modificare stipendio, premio per punto, premio costruttori e durata da una a quattro stagioni. Dopo l’accettazione occorre firmare. Un tecnico libero entra subito se il reparto è scoperto e c’è posto in organico. Gli altri accordi decorrono da gennaio. La conferma del licenziamento addebita la penale nelle compensazioni.
+
+INGS.DAT contiene 46 contratti di 24 mesi e 30 tecnici liberi. F1.EXE a 71C69 e 71D4B blocca i negoziati oltre 12 mesi residui. A 71E70–71EB4 la penale è lo stipendio annuo diviso per 26 con divisione intera, moltiplicato per i mesi residui e arrotondato per difetto alle migliaia. Se risulta zero si applicano 150.000. Per la decorrenza si vedano 764FE, 76635, 125A6 e 7675D.
+
+A settembre il motore valuta i ritiri e a ottobre le altre squadre completano gli accordi. I ritirati restano indisponibili alla scadenza. La generazione di sostituti e le quote societarie sono ancora da implementare. L’accettazione delle offerte è provvisoria e richiede di raggiungere tutti e tre gli importi di riferimento. Le scelte casuali delle altre squadre possono differire dal DOS.
+
 # F1man 0.3.39 • Personale tecnico
 
 Compila con `make -j3 release ISO=/percorso/F1_PRO.iso` e avvia `./dist/F1man`. La ISO non è inclusa. Conserva una copia dei salvataggi prima della migrazione.

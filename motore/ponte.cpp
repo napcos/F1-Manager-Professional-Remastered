@@ -469,3 +469,28 @@ extern "C" int ritardo339(int level,int count) noexcept {
  try{return officina::SquadraBox{level,count}.ritardo();}
  catch(...){return -1;}
 }
+
+extern "C" int tecnici340(unsigned seed,int managed,const int* data,int* out) noexcept {
+ using namespace officina;
+ if(!data||!out||managed<1||managed>19)return 0;
+ try{
+  Stagione s;
+  Sequenza rng{seed};
+  for(int t=1;t<=12;t++)s.mondiale.squadre[t].gestita=t==managed;
+  s.mondiale.squadre[managed].gestita=true;
+  for(int i=0;i<76;++i,data+=7){
+   auto& p=s.tecnici[i+1];
+   p.team=data[0];p.ruolo=data[1];p.mesi=data[2];p.eta=data[3];
+   p.prossimo=data[4];p.posto=data[5];p.ritiro=data[6];
+   if(!p.prossimo)p.settembre(true,rng);
+   out[4*i]=p.ritiro;
+  }
+  s.mercato(true,rng);
+  for(auto& [id,p]:s.tecnici){
+   int j=4*(id-1);
+   out[j+1]=p.prossimo;out[j+2]=p.posto;
+   out[j+3]=p.prossimo&&p.prossimo!=managed?rng.estrai(80,120):100;
+  }
+  return 1;
+ }catch(...){return 0;}
+}
