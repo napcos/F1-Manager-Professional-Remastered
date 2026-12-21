@@ -114,6 +114,11 @@ def restore(data):
             if k not in ('0','1','2','3','4') or type(records)!=list:raise ValueError('Uscite')
             for rec in records:
                 if type(rec)!=list or len(rec)!=10 or any(type(v)!=int or not 0<=v<=100000000 for v in rec):raise ValueError('Serbatoio')
+        waiting=w.get('waiting',{})
+        if type(waiting)!=dict or set(waiting)-{'practice','loaded','requested'}:raise ValueError('Attesa box')
+        for k,v in waiting.items():
+            if type(v)!=list or len(v)!=2 or any(type(x)!=int or not (3 if k=='practice' else 1)<=x<=32 for x in v):
+                raise ValueError('Programma box')
         runs=w.get('runs',[])
         if type(runs)!=list or len(runs)>24:raise ValueError('Uscite')
         for run in runs+[w.get('plan',[0,0])]:
@@ -144,14 +149,20 @@ def open_gp(a,gp):
     a.gp_page=0
     a.screen='weekend'
 
-def live(a,resume=False):
+def live(a,resume=False,driver=None):
     import copy
     c=a.cargo
     a.gp_index=c['gp']
     w=entry(a,a.gp_index)
     step=stage(w)
     if step>=5 or step in c.get('skip',[]):return
-    if not resume:c['live']=[1,0,0]
+    if not resume:
+        if driver is not None:
+            import partenza,sinistri
+            totals=plan(w) if step==3 else c.get('practice',[3,3])
+            if driver not in (0,1) or not totals[driver] or sinistri.faults(a,partenza.seats(a)[driver]):return
+            c['solo']=driver
+        c['live']=[1,0,0]
     trial=copy.copy(a)
     trial.weekends=copy.deepcopy(a.weekends)
     trial.cargo=copy.deepcopy(c)
@@ -180,6 +191,7 @@ def action(a,cmd,n,preview=False):
     phase=len(w['sessions']) if w else 0
     if cmd=='repeat' and a.cargo and a.cargo['away'] and w and n in (0,1,2,4) and stage(w)==n+1 and elapsed(w,n)<LIMITS[n] and n not in a.cargo.get('skip',[]):
         w['repeat']=n
+        a.cargo.update(w.pop('waiting',{}))
         a.screen='tattica_gp';a.store();return
     if cmd=='calendar':
         a.screen='ufficio_gp' if a.cargo and a.cargo['away'] and phase<3 else 'calendar'
@@ -204,6 +216,7 @@ def action(a,cmd,n,preview=False):
     if skip and a.engineers.heads[4] is None:stint=[0,0]
     if n<5:
         stint=[0 if sinistri.faults(a,car) else stint[i] for i,car in enumerate(partenza.seats(a))]
+        if 'solo' in c:stint[1-c['solo']]=0
     elif any(sinistri.faults(a,car) and w['rows'][i][18] for i,car in enumerate(partenza.seats(a))):
         partenza.action(a,'service_gp',0)
         a.box_notice='Ripara la vettura o assegna la riserva'
@@ -232,7 +245,9 @@ def action(a,cmd,n,preview=False):
         w.setdefault('elapsed',{})[str(n)]=min(LIMITS[n],end)
         w.setdefault('events',{})[str(n)]=monitor[306:308]
         c.pop('wait_ms',None)
+    solo=c.pop('solo',None)
     c.pop('live',None)
+    w.pop('waiting',None)
     stint=[min(state[i+1] or v,v) for i,v in enumerate(stint)]
     if 'repeat' in w:
         previous={r[0]:r[1] for r in tables(w)[n]}
@@ -244,10 +259,13 @@ def action(a,cmd,n,preview=False):
         if n==0:w['sessions'].pop()
     if n<5:
         w.setdefault('reports',{}).setdefault(str(n),[]).append(tank)
-        for option in ('practice','loaded','requested'):c.pop(option,None)
+        saved={k:c.pop(k) for k in ('practice','loaded','requested') if k in c}
+        if solo is not None and n!=3 and elapsed(w,n)<LIMITS[n]:
+            w['waiting']=saved
     if n==3:
         times={r[0]:r[1] for r in result}
         for row in w['rows']:row[18]=times[row[1]]
+        old_plan=plan(w)[:]
         w.pop('plan',None)
         if any(stint):
             charged=[min(v,tank[8+i]+1) if tank[6+i] else v for i,v in enumerate(stint)]
@@ -265,6 +283,13 @@ def action(a,cmd,n,preview=False):
                 line[2]=0
             result.sort(key=lambda r:r[1] or 10**9)
             w['partial']=result
+            if solo is not None:
+                next_plan=plan(w)
+                next_plan[1-solo]=old_plan[1-solo]
+                w['plan']=next_plan
+                for k,v in saved.items():
+                    v[solo]=next_plan[solo] or 3
+                    c[k]=v
         else:w.pop('partial',None)
     if n in (1,2,4):w.setdefault('extra',{})[str(n)]=result
     elif 'partial' not in w:w['sessions'].append(result)

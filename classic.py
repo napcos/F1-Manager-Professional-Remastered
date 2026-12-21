@@ -13,7 +13,7 @@ class Classic:
         self.detail=True
         self.pcx={i:v.image(v.groups[0][i],False) for i in [0,1,2,12,14,15,16,22,49,51,52,56,83,90,91,92,98]}
         # Mantieni gli indici originali, anche quando il PCX usa segnaposto verdi o magenta.
-        self.team_layers={i:v.groups[0][i][-1] for i in (22,49,67,80,90,91,92)}
+        self.team_layers={i:v.groups[0][i][-1] for i in (22,49,67,80,90,91,92,102)}
         self.team_palettes=v.pals[33:65]
         self.garage_sprites={int(r[1].split('/')[0]):r[2:] for r in v.groups[1]
                               if 7592<=int(r[1].split('/')[0])<=7630 and r[1].endswith('/0')}

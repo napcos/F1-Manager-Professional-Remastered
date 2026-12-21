@@ -21,8 +21,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert r<=X or R<=x or b<=Y or B<=y,(op,other)
     a.action('tick',0);a.action('tick',0);a.action('room',2);a.action('load_page',0)
     click('depart');click('arrive');click('boxes')
+    click('tactic');layout();click('boxes')
     layout()
-    for pic in (22,49,67,80,90,91,92):
+    for pic in (22,49,67,80,90,91,92,102):
         def scene(team):
             return a.skin.team_scene(a.base_laps,team,pic,a.cargo['cars'])
         blue=scene(1)

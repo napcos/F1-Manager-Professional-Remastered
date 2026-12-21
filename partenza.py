@@ -50,6 +50,7 @@ def restore(a,c):
     if type(c.get('wait_ms',0))!=int or not 0<=c.get('wait_ms',0)<max(weekend.LIMITS):raise ValueError('Attesa')
     style=c.get('style',[0,0])
     if type(style)!=list or len(style)!=2 or any(type(v)!=int or v not in range(-100,101,20) for v in style):raise ValueError('Stile')
+    if 'solo' in c and ('live' not in c or type(c['solo'])!=int or c['solo'] not in (0,1)):raise ValueError('Pilota in pista')
     state=c.get('live',[1,0,0])
     if type(state)!=list or len(state)!=3 or any(type(v)!=int or not 0<=v<=32 for v in state) or not state[0] or 1 in state[1:]:raise ValueError('Monitor')
     saved=c.get('saved_setup',{})
@@ -138,6 +139,7 @@ def action(a,cmd,n):
                 c['wait_ms']=delay
                 a.store()
             return
+        if cmd=='start_driver' and a.screen=='tattica_gp':return weekend.live(a,driver=n)
         if cmd=='live':return weekend.live(a)
         if cmd=='style':
             i,j=divmod(n,2)
@@ -172,7 +174,8 @@ def action(a,cmd,n):
             w['plan']=v;a.store();return
     if cmd=='route_gp' and a.screen=='setup_gp':
         a.route_gp=not getattr(a,'route_gp',False);return
-    if cmd=='setup' and a.screen in ('garage_gp','setup_gp') and n in range(3) and c['cars'][n]:
+    if cmd=='setup' and a.screen in ('garage_gp','setup_gp','tattica_gp') and n in range(3) and c['cars'][n]:
+        if a.screen!='setup_gp':a.setup_origin=a.screen
         a.route_gp=False;a.boxcar=n;a.screen='setup_gp';return
     if a.screen=='setup_gp':
         car=a.boxcar
@@ -221,7 +224,7 @@ def action(a,cmd,n):
     elif cmd=='return_gp':a.screen='ufficio_gp';return
     elif cmd=='return':
         if a.screen=='ufficio_gp':a.room=0
-        a.screen={'setup_gp':'garage_gp','garage_gp':'ufficio_gp','carico':'rampa','gomme':'carico','vetture':'carico','box_gp':'ufficio_gp','tattica_gp':'ufficio_gp'}.get(a.screen,'office')
+        a.screen={'setup_gp':getattr(a,'setup_origin','garage_gp'),'garage_gp':'ufficio_gp','carico':'rampa','gomme':'carico','vetture':'carico','box_gp':'ufficio_gp','tattica_gp':'ufficio_gp'}.get(a.screen,'office')
         return
     elif cmd=='calendar':a.screen='calendar';return
     elif cmd=='advance_load':
@@ -259,7 +262,7 @@ def action(a,cmd,n):
 
 def draw(a,W,H):
     c=a.cargo;gp=c['gp'];page=a.screen
-    pic={'garage_gp':67,'setup_gp':80,'rampa':22,'carico':90,'vetture':91,'gomme':92,'viaggio':52 if gp in AIR else 51,'ufficio_gp':49,'tattica_gp':49,'monitor_gp':49,'box_gp':91}[page]
+    pic={'garage_gp':67,'setup_gp':80,'rampa':22,'carico':90,'vetture':91,'gomme':92,'viaggio':52 if gp in AIR else 51,'ufficio_gp':49,'tattica_gp':102,'monitor_gp':49,'box_gp':91}[page]
     src=a.skin.team_scene(a.base_laps,a.team,pic,c['cars'])
     u=min(W/640,H/480)
     def xy(x,y):return round(W/2+(x-320)*u),round(H/2+(y-240)*u)
@@ -390,7 +393,7 @@ def draw(a,W,H):
             btn(531,y,100,20,label,cmd if active else None,color='#434647' if active else dark)
         btn(425,432,100,20,'Percorso','route_gp')
         return out
-    stamp()
+    if page!='tattica_gp':stamp()
     def lights(trace,now):
         w=weekend.entry(a,gp)
         rows=(w or weekend.prepare(a,gp))['rows']
@@ -444,39 +447,78 @@ def draw(a,W,H):
         totals=weekend.plan(w) if step==3 else c.get('practice',[3,3])
         loaded=c.get('loaded',[v or 3 for v in totals])
         requested=c.get('requested',loaded)
-        fill(101,10,443,415,dark)
         now=weekend.elapsed(w,step)+c.get('wait_ms',0)
-        count=lights(weekend.forecast(a,w,step),now)
-        text(208,30,weekend.NAMES[step]+'   '+weekend.clock(weekend.LIMITS[step]-now),13,gold,190)
-        text(352,30,f'{count} in pista',11,width=90)
-        if now+60000<weekend.LIMITS[step]:btn(408,17,125,25,'Attendi 1 min','wait_track')
+        trace=weekend.forecast(a,w,step)
+        rows=(w or weekend.prepare(a,gp))['rows']
+        import annata
+        points=dict(annata.results(a)['drivers'])
+        table=weekend.tables(w).get(step,[])
+        reports=(w or {}).get('reports',{}).get(str(step),[])
+        text(486,27,weekend.clock(weekend.LIMITS[step]-now),13,width=100)
+        text(485,13,'Tempo rimasto',8)
+        text(313,29,weekend.NAMES[step],11,gold)
+        skipped=step in c.get('skip',[])
+        ready_count=0
         for i,total in enumerate(totals):
-            x=110+214*i
-            fill(x,54,205,296,'#282c2e')
-            fill(x,54,205,30,'#20376a')
-            text(x+102,69,a.drivers[a.pair[i]],13,width=194)
-            text(x+102,103,'Giri veloci',11,gold)
-            text(x+102,130,str(total-2) if total else 'Box',15)
-            if sinistri.faults(a,seats(a)[i]):text(x+102,158,'Danni • fermo ai box',11,'#ff6868')
-            else:text(x+102,158,f'{total} giri totali' if total else 'Resta al garage',11)
-            text(x+102,193,'Autonomia in giri',11,gold)
-            text(x+102,220,str(requested[i]),15,'#ff5858' if requested[i]!=loaded[i] else 'white')
-            for k,cmd in enumerate(('laps','fuel')):
-                for j,label in enumerate(('−','+')):
-                    btn(x+12+j*148,117+90*k,32,26,label,cmd,2*i+j)
-            btn(x+25,245,155,27,'Automatico','refuel',i,green,12)
-            text(x+102,295,f'Carico per {loaded[i]} giri',11)
-            if total>loaded[i]:text(x+102,324,'Autonomia insufficiente',11,'#ff6868',194)
-            elif step==3:text(x+102,324,f'Giri disponibili  {weekend.remaining(w)[i]}',11,gold)
-            style=c.get('style',[0,0])[i]
-            btn(x+12,355,30,25,'−','style',2*i)
-            text(x+102,367,f'Stile {style:+d}',11,gold,112)
-            btn(x+160,355,30,25,'+','style',2*i+1)
-        if step not in c.get('skip',[]) and any(totals):
-            btn(367,394,161,24,'Via giro per giro','live',0,green,11)
-        btn(110,394,75,24,'Gomme','tyres')
-        btn(188,394,74,24,'Garage','boxes')
-        btn(265,394,99,24,'Appuntamenti','return_gp')
+            y=122*i
+            car=seats(a)[i]
+            fault=sinistri.faults(a,car)
+            driver=a.pair[i]
+            name=a.drivers[driver]
+            fill(119,66+y,21,19,'#ffde28')
+            text(130,76+y,'12T'[car],12)
+            text(186,75+y,name,9,width=81)
+            for x,v in zip((310,408,508),settings(a,car)[:3]):text(x,75+y,str(v),10)
+            pos,best=next(((j,r[1]) for j,r in enumerate(table,1) if r[0]==driver),(0,0))
+            text(125,121+y,str(pos) if best else '–',9)
+            text(189,121+y,name,9,width=78)
+            text(244,121+y,str(points.get(driver,0)),9,width=18)
+            text(450,121+y,str(sum(r[2+i]>0 for r in reports)),9,width=25)
+            gap=f'+{(best-table[pos-2][1])/1000:.3f}' if best and pos>1 else '–'
+            text(414,121+y,gap,9,width=36)
+            text(309,121+y,prove.clock(best/1000) if best else '–',9,width=57)
+            lead=table[0][1] if table else 0
+            text(365,121+y,prove.clock(lead/1000) if lead else '–',9,width=50)
+            used=sum(r[8+i] for r in reports)
+            if step==3:
+                left=weekend.remaining(w)[i]
+                used=12-left
+                text(514,121+y,str(left),10)
+            text(483,121+y,str(used),10)
+            text(348,141+y,'Giri lanciati',9)
+            text(348,157+y,str(total-2) if total else '–',11,width=22)
+            hit(365,146+y,21,23,'laps',2*i+1)
+            hit(386,146+y,21,23,'laps',2*i)
+            hit(118,146+y,108,23,'setup',car)
+            can_start=total and not fault and not skipped
+            d.ellipse(box(248,150+y,14,14),fill='#ff3c26' if can_start else '#56091a')
+            text(296,157+y,'Danni' if fault else 'Box pronto' if can_start else 'Fermo',9,width=71)
+            btn(419,146+y,107,23,'Inizia','start_driver' if can_start else None,i,'#444a49' if can_start else '#242626',12)
+            ready_count+=bool(can_start)
+        for j,row in enumerate(rows[::2]):
+            x=117+35*j
+            badge=a.skin.badges[row[0]].resize((round(27*u),round(26*u)))
+            out.paste(badge,xy(x,301))
+            start=748+12*(j-1)
+            active=sum(trace[p]<=now<trace[p+1] for p in range(start,start+12,2)) if j else 0
+            d.ellipse(box(x+9,329,8,8),fill='#ff3029' if active else '#393e40')
+            text(x+17,349,str(active),10,width=14)
+        fill(113,360,296,62,dark)
+        for i in range(2):
+            y=363+29*i
+            text(125,y+12,str(i+1),11,gold)
+            btn(138,y,22,23,'−','fuel',2*i)
+            text(193,y+12,f'{loaded[i]} → {requested[i]} giri',9,'#ff7979' if loaded[i]<totals[i] else 'white',63)
+            btn(226,y,22,23,'+','fuel',2*i+1)
+            btn(251,y,68,23,'Rifornisci','refuel',i)
+            btn(322,y,20,23,'−','style',2*i)
+            text(365,y+12,f'Stile {c.get("style",[0,0])[i]:+d}',8,gold,44)
+            btn(388,y,20,23,'+','style',2*i+1)
+        btn(420,364,103,23,'Via insieme' if ready_count==2 else 'Via','live' if ready_count else None,0,green if ready_count else dark,11)
+        btn(420,395,103,23,'Annulla','return_gp',size=11)
+        btn(115,430,119,24,'Gomme','tyres')
+        btn(238,430,128,24,'Garage','boxes')
+        if now+60000<weekend.LIMITS[step]:btn(370,430,154,24,'Attendi 1 min','wait_track')
         return out
     if page=='ufficio_gp':
         w=weekend.entry(a,gp)
