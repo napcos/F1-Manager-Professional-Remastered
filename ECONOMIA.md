@@ -63,3 +63,19 @@ INGS.DAT contiene 76 record da 148 byte. Offset in byte dal principio del record
 Regole del prototipo. A fine mese si addebitano le quote annuali divise per dodici e troncate per ciascun pilota e ingegnere e per ciascun reparto meccanici. Conta la formazione presente alla chiusura. Il calcolo include i tecnici senza reparto.
 
 L’importo della tabella sponsor è interpretato come valore annuo. Il mese m paga la differenza tra le quote cumulative troncate di m e m−1 mesi. Si percepiscono solo le quote dalla prima chiusura successiva alla firma. I mesi già chiusi sono immutabili. Un solo contratto per stagione. Non è prevista una procedura di insolvenza e il saldo può diventare negativo. Premi gara, ricerca sponsor e prestiti del preventivo non generano movimenti.
+
+## Promesse ai fornitori 0.3.58
+
+Nell’edizione italiana, 0xC30D9 e 0xC5498–0xC558F limitano i punti promessi tra il numero di GP moltiplicato per il massimo fra 1 e le stelle meno una, e 16 punti per GP. A 0xC4D7C la media intera dei punti promessi determina la fascia.
+
+| Punti per GP | Fascia |
+|---|---:|
+| 1 | 1 |
+| 2 | 2 |
+| 3–6 | 3 |
+| 7–10 | 4 |
+| 11–16 | 5 |
+
+Con una fascia uguale alle stelle del fornitore, l’interesse migliora di un livello. Con una fascia superiore, migliora di due. Restano da identificare i casi speciali 4 e 8 del campo 0x1CB3C che nell’eseguibile escludono il miglioramento.
+
+Il ciclo 0x4A0AC–0x4A1D8 somma i punti costruttori fino al GP concordato. Sotto la soglia attiva un messaggio e la risoluzione del contratto a 0x3CC3A. In F1man il ritiro dei motori rimuove le scorte di quel modello e ripristina il profilo base della scuderia. Se una stagione termina senza disputare tutti i GP promessi, il conteggio prosegue solo per i contratti ancora validi. Questi ultimi due comportamenti richiedono un confronto in partita.

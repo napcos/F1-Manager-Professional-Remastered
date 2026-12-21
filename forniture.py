@@ -83,8 +83,64 @@ def restore(a,data):
         used.update(slots)
         if k=='6':engine(a,i,m)
 
+    a.promises=data.get('promises',{})
+    if type(a.promises)!=dict:raise ValueError('Promesse')
+    for k,row in a.promises.items():
+        if type(row)!=list or len(row)!=7 or any(type(v)!=int for v in row[:5]):
+            raise ValueError('Promessa')
+        i,races,points,done,earned,signed,last=row
+        if (i not in f.partners or str(f.partners[i][0])!=k or
+            not 1<=races<=17 or not 1<=points<=16*races or
+            not native.promise_interest(f.sponsors[i][1],5,races,points) or
+            not 0<=done<=races or not 0<=earned<=16*done or
+            type(signed)!=str or date.fromisoformat(signed)>today or
+            (done==0 and last is not None) or
+            (done and (type(last)!=str or not date.fromisoformat(signed)<=date.fromisoformat(last)<=today))):
+            raise ValueError('Obiettivo fornitore')
+        deal=a.deals.get(k)
+        if outcome(row)<0:
+            if deal or date.fromisoformat(last).year!=today.year:raise ValueError('Contratto risolto')
+        elif not deal or deal[0]!=i or deal[4]!=signed:
+            raise ValueError('Contratto promessa')
+        if outcome(row)<0:notify(a,k,row)
+
+def outcome(row):
+    return native.promise_result(*row[1:5])
+
+def notify(a,k,row):
+    from messages import Notice
+    i,races,target,done,earned,_,last=row
+    lines=(f'{GROUPS[int(k)]}   •   {done} GP disputati',
+           f'Punti costruttori ottenuti {earned} su {target} promessi.',
+           'Fornitura sospesa e spazi pubblicitari liberati.')
+    if k=='6':lines+=('Ritirate le scorte di motori del fornitore.',)
+    a.mail.items.append(Notice(date.fromisoformat(last),'promise-'+k,
+        'Contratto risolto',a.finance.sponsors[i][0],lines))
+    a.mail.items.sort(key=lambda e:e.day)
+
+def check_promises(a,gp,earned):
+    # risultati.finish registra una sola volta i punti di ciascun GP.
+    for k,row in a.promises.items():
+        if outcome(row):continue
+        row[3]+=1
+        row[4]+=earned
+        row[6]=a.season.dates[gp].isoformat()
+        result=outcome(row)
+        if not result:continue
+        if result<0:
+            del a.deals[k]
+            a.supply_start.pop(k,None)
+            if k=='6':
+                model=a.finance.engines[row[0]][0]
+                a.spare_engines=[r for r in a.spare_engines if r[0]!=model]
+                a.cover=[]
+                a.lap_data=a.base_laps
+            notify(a,k,row)
+
 def select(a,i):
     a.screen='supplier'
+    a.promise=None
+    a.promise_edit=None
     a.partner=a.deals.get(str(a.finance.partners[i][0]),[i])[0]
     a.slots=set()
     a.years=1
@@ -100,12 +156,16 @@ def info(a):
     f,i=a.finance,a.partner
     g=f.partners[i][0]
     m=f.interest(a.team,i)
+    if a.promise:m=native.promise_interest(f.sponsors[i][1],m,*a.promise)
+    failed=a.promises.get(str(g))
+    if failed and failed[0]==i and outcome(failed)<0:m=5
     if str(g) in a.deals:
         m=a.deals[str(g)][1]
     target,base=terms(f,i,m)
     signed=a.deals.get(str(g))
     count=a.tries.get(str(i),0)
     if signed:msg=f.sponsors[signed[0]][0]+'   •   fino al 31/12/'+str(expiry(signed).year-1)
+    elif failed and failed[0]==i and outcome(failed)<0:msg='Contratto risolto per obiettivo mancato'
     elif not preseason(a):msg='Trattative chiuse fino a gennaio'
     elif a.cash.sponsor and a.cash.sponsor[0]==i:msg='Sponsor già sotto contratto'
     elif m==5:msg='Il fornitore rifiuta il contatto'
@@ -122,6 +182,22 @@ def action(a,cmd,n):
     if cmd=='partner' and str(g) not in a.deals:
         ids=group(a,g)
         select(a,ids[(ids.index(i)+n)%len(ids)]);return
+    if a.promise_edit is not None:
+        races,points=a.promise_edit
+        if cmd=='promise_cancel':a.promise_edit=None
+        elif cmd in ('promise_apply','promise_clear'):
+            a.promise=a.promise_edit if cmd=='promise_apply' else None
+            a.promise_edit=None
+            a.answer=''
+            if not info(a)[2]:a.slots.clear()
+        elif cmd in ('promise_races','promise_points'):
+            if cmd=='promise_races':races=min(17,max(1,races+n))
+            else:points+=n
+            a.promise_edit=[races,max(races*max(1,f.sponsors[i][1]-1),min(16*races,points))]
+        return
+    if cmd=='promise_open' and can_promise(a,g,count):
+        a.promise_edit=list(a.promise or (1,max(1,f.sponsors[i][1]-1)))
+        return
     if msg:return
     if cmd=='slot' and target and 0<=n<56 and n not in occupied(a):
         a.slots.symmetric_difference_update([n])
@@ -137,12 +213,17 @@ def action(a,cmd,n):
     elif cmd=='seal' and (not target or a.answer=='Accettata'):
         stamp=a.season.today.isoformat()
         a.deals[str(g)]=[i,m,a.years,sorted(a.slots),stamp]
+        if a.promise:a.promises[str(g)]=[i,*a.promise,0,0,stamp,None]
         a.cash.fees.append([stamp,f.fee])
         if g==6:
             engine(a,i,m)
             a.cover=[(100,50,20,0)[m-1],base if m<=2 else 0]
         a.answer=''
         a.store()
+
+def can_promise(a,g,count):
+    return (str(g) not in a.deals and preseason(a) and count<5
+            and not (a.cash.sponsor and a.cash.sponsor[0]==a.partner))
 
 def draw(a,btn,txt,d,rect,out):
     f,i=a.finance,a.partner
@@ -162,6 +243,36 @@ def draw(a,btn,txt,d,rect,out):
         _,name,q,p,_=f.engines[i]
         txt(65,357,f'{name}   •   {q} × {amount(p)}',19,width=520)
         txt(65,391,'Sconto nominale   '+str((100,50,20,0)[m-1])+'%',19)
+    if a.promise_edit is not None:
+        races,points=a.promise_edit
+        stars=f.sponsors[i][1]
+        proposed=native.promise_interest(stars,f.interest(a.team,i),races,points)
+        txt(615,197,'PROMESSE',25,gold)
+        txt(615,245,'Obiettivo nel campionato costruttori',22)
+        for j,(label,cmd,value) in enumerate([('Prossime gare','promise_races',races),
+                                               ('Punti da ottenere','promise_points',points)]):
+            y=310+j*78
+            txt(615,y,label,21)
+            btn(965,y-25,75,50,'−',cmd,-1)
+            txt(1110,y,str(value),26,anchor='mm')
+            btn(1180,y-25,75,50,'+',cmd,1)
+        btn(873,363,75,50,'−10','promise_points',-10)
+        btn(1272,363,75,50,'+10','promise_points',10)
+        txt(615,448,f'Intervallo consentito   {races*max(1,stars-1)} – {16*races} punti',19)
+        txt(615,498,'Nuovo interesse   '+['Molto alto','Alto','Medio','Basso','Nullo'][proposed-1],22,gold)
+        txt(615,551,'Se manchi l’obiettivo, il fornitore interrompe il contratto.',19,width=740)
+        txt(615,580,'La promessa diventa vincolante alla firma.',19)
+        btn(615,634,235,54,'Annulla','promise_cancel')
+        btn(865,634,235,54,'Rimuovi','promise_clear')
+        btn(1115,634,235,54,'Conferma','promise_apply',active=True)
+        return
+    if can_promise(a,g,count):
+        label='Promesse' if not a.promise else f'Promessa   {a.promise[1]} punti in {a.promise[0]} GP'
+        btn(402,711,450,49,label,'promise_open',active=bool(a.promise),sz=19)
+    row=a.promises.get(str(g))
+    if row and row[0]==i:
+        status={0:'In corso',1:'Mantenuta',-1:'Mancata'}[outcome(row)]
+        txt(393,735,f'Promessa   {status}   •   GP {row[3]}/{row[1]}   •   Punti {row[4]}/{row[2]}',19,gold,width=605)
     used=occupied(a)
     grade,weight,value=native.advertising(f.ads,a.slots,f.levels[a.team],target,m,a.years)
     txt(615,197,'SPAZI PUBBLICITARI',23,gold)
@@ -201,7 +312,7 @@ def draw(a,btn,txt,d,rect,out):
         if target and count<5:btn(65,628,235,54,'Fai offerta','bid')
         if not target or a.answer=='Accettata':btn(318,628,250,54,'Firma   '+amount(f.fee),'seal',active=True)
     btn(65,711,300,49,'Indietro','sponsors')
-    txt(1365,735,'Cassa   '+amount(a.cash.balance),20,gold,600,'rm')
+    txt(1365,735,'Cassa   '+amount(a.cash.balance),20,gold,340,'rm')
 
 def coverage(a,group):
     deal=a.deals.get(str(group))

@@ -51,6 +51,8 @@ def finish(a,gp):
     a.cash.staff_prizes[key]=a.engineers.bonuses(a,earned,champion)
     a.cash.prizes[key]=[a.season.dates[gp].month,income,bonus,title]
     a.cash.shop.finish(a,gp)
+    import forniture
+    forniture.check_promises(a,gp,earned)
     a.progress.update(updates)
     for k,row in updates.items():apply(a,int(k),row)
     ricambio.evolve(a)

@@ -219,3 +219,18 @@ extern "C" int factory357(int price,int quantity,int quality,int percent,
     out[5]=balance>=out[0]-1000000;
     return 1;
 }
+
+// F1.EXE C4D7C e C5498. La media promessa è troncata prima del confronto.
+extern "C" int promise358(int stars,int interest,int races,int points){
+    if(stars<1 || stars>5 || interest<1 || interest>5 || races<1 || races>17 ||
+       points<races*std::max(1,stars-1) || points>16*races) return 0;
+    const int average=points/races;
+    const int band=average>10?5:average>6?4:average>2?3:average>1?2:1;
+    return std::max(1,interest-(band>stars?2:band==stars?1:0));
+}
+
+// 4A0AC..4A1D8. Verifica unica alla fine della finestra concordata.
+extern "C" int promise_result358(int races,int points,int completed,int earned){
+    if(completed<races) return 0;
+    return earned>=points?1:-1;
+}

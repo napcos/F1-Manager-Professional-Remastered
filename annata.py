@@ -91,6 +91,9 @@ def advance(a,year):
     m['dimensions']=[[min(x,y) for x,y in zip(row,cap)] for row,cap in zip(a.dimensions,a.proposal[1])]
     if '6' not in deals:m.pop('cover',None)
     state=a.snapshot()
+    if a.promises:
+        report['promises']=a.promises
+        state['promises']={k:r for k,r in a.promises.items() if k in deals and r[3]<r[1]}
     state['supply_start']={k:forniture.used(a,int(k)) for k in ('2','11','12') if k in deals}
     if a.cash.shop.orders:state['merchandising']=a.cash.shop.rollover()
     if a.cash.loans:state['loans']=[row for row,_,_ in a.cash.active_loans()]

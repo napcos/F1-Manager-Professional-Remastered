@@ -76,6 +76,9 @@ class Cash:
                     or any(type(v)!=int or not 0<=v<=10**12 for v in r)):
                 raise ValueError('Premi GP')
         self.fees=[[r[4],a.finance.fee] for r in a.deals.values() if date.fromisoformat(r[4]).year==a.season.today.year]
+        # Una risoluzione anticipata non rimborsa le spese di firma.
+        self.fees.extend([r[5],a.finance.fee] for k,r in a.promises.items()
+                         if k not in a.deals and int(r[5][:4])==self.year)
         self.fees.extend(material_fees.values())
         self.staff_prizes=(state or {}).get('staff_prizes',{})
         for k,r in self.staff_prizes.items():

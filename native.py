@@ -421,3 +421,6 @@ def factory_cost(price,quantity,quality,percent,remaining,balance):
     if not _factory357(price,quantity,quality,percent,remaining,balance,out):
         raise ValueError('Costo ordine di produzione')
     return tuple(out)
+
+promise_interest=bind('promise358',I,I,I,I,I)
+promise_result=bind('promise_result358',I,I,I,I,I)

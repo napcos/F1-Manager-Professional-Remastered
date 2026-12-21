@@ -104,6 +104,7 @@ class Career(Offices):
         elif self.retiring:state["pending_retirements"]=sorted(self.retiring)
         if self.market.next_grid is not None:state["next_grid"]=self.market.next_grid
         if self.supply_start:state['supply_start']=self.supply_start
+        if self.promises:state['promises']=self.promises
         if self.deals:state["deals"]=self.deals
         if self.tries:state.update(tries=self.tries,bid_year=self.season.today.year)
         if self.cargo:state["cargo"]=self.cargo
@@ -116,7 +117,7 @@ class Career(Offices):
         native.save(self.path,self.snapshot(),self.pairs)
 
     def start(self,index=None):
-        self.deals,self.tries={},{}
+        self.deals,self.tries,self.promises={},{},{}
         self.driver_wait={}
         self.driver_deals=[]
         self.driver_totals=[0]*4
@@ -313,7 +314,10 @@ class Career(Offices):
     def back(self):
         if self.screen=="standings":self.screen="calendar";return
         if self.screen=='shop':self.screen='office';return
-        if self.screen=="supplier":self.screen="sponsors";return
+        if self.screen=="supplier":
+            if self.promise_edit is not None:self.promise_edit=None
+            else:self.screen="sponsors"
+            return
         if self.screen=="treni":self.screen=self.tyre_origin;return True
         if self.screen in partenza.SCREENS:
             if self.screen=='viaggio':self.screen='ufficio_gp'
