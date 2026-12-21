@@ -29,6 +29,7 @@ class Finance:
         records=iter(native.people(raw,False))
         for line in raw.decode('cp850').splitlines():
             kind,*fields=line.split('\t')
+            if kind=='Z':self.tyre_prices=list(map(int,fields))
             if kind=='Y':self.catalog.append((fields[0],*map(int,fields[1:])))
             if kind=='I':self.engineer_terms.append(tuple(map(int,fields)))
             if kind=='U':self.department_data.append(list(map(int,fields)))

@@ -411,3 +411,6 @@ def rival_contracts(seed,team,grid,drivers):
         raise ValueError('Contratti piloti rivali')
     return {str(i):[out[2*t+j],drivers[i].point,drivers[i].world]
             for t,pair in enumerate(grid) if t!=team for j,i in enumerate(pair)}
+
+supplier_credit=bind('supplier356',M,M,I,M)
+fuel_quote=bind('fuel356',I,c.c_uint,I,I,I)

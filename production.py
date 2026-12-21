@@ -99,6 +99,7 @@ def snapshot(a):
     if a.research:state['research']=a.research
     if a.scrapped:state['scrapped']=sorted(a.scrapped)
     if a.usage:state['usage']=a.usage
+    if a.spare_engines:state['spare_engines']=a.spare_engines
     if a.cover:state['cover']=a.cover
     if a.wear:state['wear']=a.wear
     if a.orders:state['ids']=[u.id for u in warehouse(a)]

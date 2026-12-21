@@ -35,6 +35,23 @@ class Cash:
             deadlines.append(start+12*years)
             previous=stamp
         self.year=a.season.today.year
+        self.supplies=(state or {}).get('supplies',[])
+        if type(self.supplies)!=list:raise ValueError('Forniture')
+        trips=set()
+        for row in self.supplies:
+            if type(row)!=list or len(row)!=5:raise ValueError('Movimento fornitura')
+            stamp,g,gross,cost,gp=row
+            day=date.fromisoformat(stamp)
+            if (day.year!=self.year or day>a.season.today or day.isoformat()!=stamp
+                or any(type(v)!=int for v in row[1:]) or g not in (2,6,11)
+                or not 0<=cost<=gross<=200000000):
+                raise ValueError('Importo fornitura')
+            if g==6:
+                if gp!=-1:raise ValueError('Spesa motore')
+            elif (not 0<=gp<len(a.season.dates) or day!=a.season.dates[gp] or (gp,g) in trips):
+                raise ValueError('Spesa trasferta')
+            else:trips.add((gp,g))
+        if any((gp,13-g) not in trips for gp,g in trips):raise ValueError('Trasferta incompleta')
         self.orders=a.orders
         self.builds=a.builds
         self.quotes=a.build_quotes
@@ -117,6 +134,11 @@ class Cash:
     def spent(self):
         return sum(cost for _,cost in self.fees+self.repairs+self.dismissals+self.construction+self.drawings)+sum(n*cost for stamp,_,n,cost,_ in self.orders if stamp[:4]==str(self.year))
 
+    def supplies_paid(self,group=None,month=None,before=None):
+        return sum(cost for stamp,g,_,cost,_ in self.supplies if (group is None or group==g)
+                   and (not month or int(stamp[5:7])==month)
+                   and (not before or date.fromisoformat(stamp)<before))
+
     def staff_cost(self,month=None):
         rows=[r for k,r in self.staff_prizes.items() if month is None or self.prizes[k][0]==month]
         return sum(r[0]+r[2] for r in rows),sum(r[1] for r in rows)
@@ -151,13 +173,13 @@ class Cash:
 
     @property
     def balance(self):
-        return self.gross-self.spent+self.sport()+self.credit()-self.paid()+self.shop.net()
+        return self.gross-self.spent+self.sport()+self.credit()-self.paid()+self.shop.net()-self.supplies_paid()
 
     def net_row(self,m):
         row=self.rows[m-self.first].copy()
         row[-1]-=sum(n*price for stamp,_,n,price,_ in self.orders if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
         row[-1]-=sum(cost for stamp,cost in self.fees+self.repairs+self.dismissals+self.construction+self.drawings if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
-        row[-1]+=self.sport(m)-self.paid(m)+self.shop.net(end(m,self.year))
+        row[-1]+=self.sport(m)-self.paid(m)+self.shop.net(end(m,self.year))-self.supplies_paid(before=end(m,self.year))
         row[-1]+=sum(r[1] for r in self.loans if int(r[0][:4])==self.year and date.fromisoformat(r[0])<end(m,self.year))
         self.add_bonuses(row,m)
         return row
@@ -173,6 +195,7 @@ class Cash:
         if self.prizes:state['prizes']=self.prizes
         if self.dismissals:state["dismissals"]=self.dismissals
         if self.drawings:state['drawings']=self.drawings
+        if self.supplies:state["supplies"]=self.supplies
         if self.repairs:state['repairs']=self.repairs
         if self.sponsor:state['agreed']=self.agreed
         return state
@@ -304,7 +327,7 @@ def draw(a,btn,txt,d,rect,out):
     if not c.rows:txt(90,350,'Nessuna chiusura registrata. Gli stipendi vengono pagati a fine mese.',20)
     if m<=12:
         row=c.estimate(a,m)
-        row[-1]+=c.sport()-c.spent+c.credit()-c.paid()-c.bank_month(m)+c.shop.net()
+        row[-1]+=c.sport()-c.spent+c.credit()-c.paid()-c.bank_month(m)+c.shop.net()-c.supplies_paid()
         row.insert(-1,c.management(m))
         row.insert(-1,c.bank_month(m))
         c.add_bonuses(row,m)

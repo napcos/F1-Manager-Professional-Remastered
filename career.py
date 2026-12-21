@@ -103,6 +103,7 @@ class Career(Offices):
         if self.retirement_checked:state["retiring"]=sorted(self.retiring)
         elif self.retiring:state["pending_retirements"]=sorted(self.retiring)
         if self.market.next_grid is not None:state["next_grid"]=self.market.next_grid
+        if self.supply_start:state['supply_start']=self.supply_start
         if self.deals:state["deals"]=self.deals
         if self.tries:state.update(tries=self.tries,bid_year=self.season.today.year)
         if self.cargo:state["cargo"]=self.cargo
@@ -127,6 +128,7 @@ class Career(Offices):
         annata.restore(self,{})
         self.mail=Mail(self)
         self.cargo=None
+        self.supply_start={}
         self.weekends={}
         self.market=market.Market(self)
         self.market.notices(self)
@@ -176,6 +178,10 @@ class Career(Offices):
             risultati.restore(self,data)
             ricambio.evolve(self)
             forniture.restore(self,data)
+            self.supply_start=data.get('supply_start',{})
+            if type(self.supply_start)!=dict or any(k not in ('2','11') or k not in self.deals
+                    or type(v)!=int or not 0<=v<=10**12 for k,v in self.supply_start.items()):
+                raise ValueError('Credito forniture')
             self.driver_wait={int(k):v for k,v in data.get('driver_wait',{}).items()}
             if any(not 0<=i<59 or type(v)!=int or not 0<=v<=self.season.today.year*12+13 for i,v in self.driver_wait.items()):
                 raise ValueError('Attesa piloti')

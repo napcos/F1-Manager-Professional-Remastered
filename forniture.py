@@ -185,7 +185,11 @@ def draw(a,btn,txt,d,rect,out):
             r=a.deals[str(g)]
             txt(65,515,f'Durata in stagioni   {r[2]}     •     Spazi   {len(r[3])}',20)
             txt(65,559,'Nuove trattative dal 01/01/'+str(expiry(r).year),20)
-            if g==6 and a.cover:txt(65,605,'Credito residuo   '+amount(a.cover[1]),20,gold)
+            if g in (6,11,2):
+                rate,limit=coverage(a,g)
+                credit=amount(limit) if limit>=0 else 'senza limite' if rate else 'nessuno'
+                txt(65,605,f'Copertura {rate}%   •   Residuo {credit}',19,gold,510)
+                txt(65,645,'Spesa stagionale   '+amount(a.cash.supplies_paid(g)),19,width=510)
     else:
         txt(65,438,'Richiesta   '+amount(target)+'   /   Offerta   '+amount(value),20,width=525)
         d.rectangle(rect(65,465,500,12),fill='#555555')
@@ -198,3 +202,39 @@ def draw(a,btn,txt,d,rect,out):
         if not target or a.answer=='Accettata':btn(318,628,250,54,'Firma   '+amount(f.fee),'seal',active=True)
     btn(65,711,300,49,'Indietro','sponsors')
     txt(1365,735,'Cassa   '+amount(a.cash.balance),20,gold,600,'rm')
+
+def coverage(a,group):
+    deal=a.deals.get(str(group))
+    if group==6 and a.cover:
+        rate,remaining=a.cover
+        return rate,-1 if rate==20 else remaining
+    if not deal:return 0,0
+    i,m=deal[:2]
+    if m>=3:return (20 if m==3 else 0),-1
+    if group==11:rate,limit=(100 if m==1 else 50),1000000
+    elif group==2:rate,limit=100,terms(a.finance,i,m)[0]
+    else:return 0,0
+    return rate,max(0,limit-used(a,group))
+
+def used(a,group):
+    return a.supply_start.get(str(group),0)+sum(gross for _,g,gross,_,_ in a.cash.supplies if g==group)
+
+def net(a,group,gross):
+    return gross-native.supplier_credit(gross,*coverage(a,group))
+
+def record(a,group,gross,gp=-1):
+    cost=net(a,group,gross)
+    a.cash.supplies.append([a.season.today.isoformat(),group,gross,cost,gp])
+    if group==6 and a.cover and a.cover[0]!=20:
+        a.cover[1]=max(0,a.cover[1]-gross)
+
+def travel_quote(a):
+    gp=a.cargo['gp']
+    tyres=sum(sum(pair)*price for pair,price in zip(zip(*a.cargo['tyres']),a.finance.tyre_prices))
+    fuel=native.fuel_quote(a.seed,a.season.today.year,gp,a.tracks[gp][0])
+    return [(g,gross,net(a,g,gross)) for g,gross in ((11,tyres),(2,fuel))]
+
+def depart(a):
+    gp=a.cargo['gp']
+    if any(row[4]==gp for row in a.cash.supplies):return
+    for g,gross,_ in travel_quote(a):record(a,g,gross,gp)

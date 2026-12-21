@@ -10,6 +10,10 @@ void export_finance(Disc& disc){
  check(header!=string::npos&&le(exe,header+40)==4096,"Formato LE non previsto");
  size_t page=le(exe,header+128);
  size_t data=page+(le(exe,header+le(exe,header+64)+48+12)-1)*4096;
+ // Prezzi unitari dei treni A, B, C, D e pioggia.
+ cout<<"Z";
+ for(int i=0;i<5;i++)cout<<'\t'<<le(exe,data+0xd3d8+i*4);
+ cout<<'\n';
  // Catalogo italiano: 21 record inizializzati da F1.EXE, 4C835..4CADD.
  size_t pos=page+0x4c835;
  for(int i=0;i<21;i++){

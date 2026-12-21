@@ -181,3 +181,20 @@ extern "C" int merchandise_sales355(int group,int lot,int demand,int stock){
     if(group<1 || group>5 || lot<1 || lot>1000 || demand<0 || demand>100 || stock<=0) return 0;
     return std::min(stock,(group*20*lot/16)*demand/100);
 }
+
+// F1.EXE 66C46. Il plafond diminuisce del lordo, anche con copertura parziale.
+// Un plafond negativo rappresenta uno sconto senza limite.
+extern "C" int64_t supplier356(int64_t gross,int percent,int64_t remaining){
+    if(gross<=0 || percent<0 || percent>100) return 0;
+    const auto covered=remaining<0?gross:std::min(remaining,gross);
+    return covered/100*percent+covered%100*percent/100;
+}
+
+// 8BFB7: due distanze di gara più 80..120 giri. Estrazione ripetibile
+// per mantenere lo stesso preventivo prima e dopo il caricamento.
+extern "C" int fuel356(unsigned seed,int year,int gp,int laps){
+    unsigned x=seed^unsigned(year)*0x9e3779b9u^unsigned(gp+1)*0x85ebca6bu;
+    x=(x^(x>>16))*0x7feb352du;
+    x=(x^(x>>15))*0x846ca68bu;
+    return (2*laps+80+int((x^(x>>16))%41))*200;
+}

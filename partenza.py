@@ -2,7 +2,7 @@
 from PIL import Image,ImageDraw,ImageOps
 from hd import face
 from classic import italic
-import production,weekend,struct,time,prove,sinistri
+import forniture,production,weekend,struct,time,prove,sinistri
 
 SCREENS=('rampa','carico','gomme','vetture','viaggio','ufficio_gp','box_gp','tattica_gp','monitor_gp')
 AIR=(0,1,2,6,15)
@@ -217,6 +217,7 @@ def action(a,cmd,n):
             row[k]+=1
         elif row[k]:row[k]-=1
     elif cmd=='depart' and not ready(a) and not c['away']:
+        forniture.depart(a)
         c['away']=True;a.screen='viaggio';a.arrival=time.monotonic()+2.5
     else:return
     a.store()
@@ -400,7 +401,7 @@ def draw(a,W,H):
                     k=sinistri.key(a,i,t)
                     cost,minutes=sinistri.quote(a,k,t)
                     text(491,y+31,sinistri.NAMES[t],10,width=96)
-                    text(491,y+48,f'{a.wear[k]}%   {cost:,}',9,width=96)
+                    text(491,y+48,f'{a.wear[k]}%   {cost-sinistri.credit(a,t,cost):,}',9,width=96)
                     btn(442,y+61,98,23,f'Ripara  {minutes} min','repair',t)
                 elif i==a.boxcar and i not in pair:
                     for j in range(2):btn(442,y+30+29*j,98,23,'Assegna pilota '+str(j+1),'assign',j)
@@ -511,7 +512,9 @@ def draw(a,W,H):
         out.paste(track,xy(436,369),track if track.mode=='RGBA' else None)
     text(486,360 if a.season.today==a.season.dates[gp] else 396,a.pages[0][gp],10,gold,102)
     fill(90,446,466,33,'#202223')
-    text(323,462,reason or 'Pronto per la partenza',12,gold,450)
+    tyres,fuel=forniture.travel_quote(a)
+    text(323,454,reason or 'Pronto per la partenza',10,gold,450)
+    text(323,469,f'Gomme {tyres[2]:,}    Carburante {fuel[2]:,}    Totale {tyres[2]+fuel[2]:,}',10,'white',450)
     return out
 
 def items_for(a,k):
