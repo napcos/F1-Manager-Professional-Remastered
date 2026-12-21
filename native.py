@@ -295,3 +295,16 @@ def driver_roster(year,rows):
     if not _driver_roster(year,(M*(7*len(rows)))(*(v for r in rows for v in r)),len(rows),out):
         raise ValueError('Contratti piloti incompatibili')
     return out[:]
+
+_track_test=bind('collaudo345',I,I,I,P)
+_develop=bind('sviluppo345',I,I,I,I,P)
+def track_test(driver,intelligence,rows):
+    if len(rows)!=9:raise ValueError('Posizioni di montaggio')
+    buf=(I*27)(*(n for row in rows for n in row))
+    count=_track_test(driver,intelligence,buf)
+    if count<0:raise ValueError('Collaudo non valido')
+    return count,[buf[i+1:i+3] for i in range(0,27,3)]
+
+def develop(points,used,grade):
+    out=(I*2)()
+    if _develop(points,used,grade,out):return out[:]

@@ -524,3 +524,34 @@ extern "C" int reparti342(unsigned seed,const int* risultati,const int* livelli,
  }
  return 1;
 }
+
+// Una riga per posizione di montaggio: progetto presente, totale, utilizzati.
+extern "C" int collaudo345(int driver,int intelligence,int* rows) noexcept {
+ using namespace officina;
+ if(!rows||driver<0||driver>=59||intelligence<0||intelligence>100)return -1;
+ try {
+  constexpr int types[]={2,3,14,16,15,11,13,12,6};
+  RegistroProve reg;
+  RegistroProve::Turno turno{driver+1,intelligence,{}};
+  for(int j=0;j<9;++j){
+   auto p=rows+3*j;
+   if(!p[0])continue;
+   if(p[2]<0||p[2]>p[1]||p[1]>160)return -1;
+   turno.montati[types[j]]=j+1;
+   reg.totali[{types[j],j+1}]=p[1];
+  }
+  Collaudo::sessione(reg,turno,false);
+  for(auto& e:reg.storico)rows[3*(e.progetto-1)+1]+=e.punti;
+  return int(reg.storico.size());
+ }catch(...){return -1;}
+}
+
+// Traduzione provvisoria nella scala 1–5 dei preventivi di produzione.
+extern "C" int sviluppo345(int points,int used,int grade,int* out) noexcept {
+ using namespace officina;
+ if(!out||grade<1||grade>=5||used<0||used>points||points>160||
+    !Collaudo::candidato(points,used,true,true,true))return 0;
+ out[0]=std::min(points,used+30);
+ out[1]=grade+1;
+ return 1;
+}

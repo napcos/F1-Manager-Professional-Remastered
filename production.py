@@ -75,6 +75,7 @@ def fit(a,i,uid):
 def snapshot(a):
     state=dict(material=a.material,resources=a.resources,specs=a.specs,designs=a.designs)
     state.update(setups=a.setups,seed=a.seed,dimensions=a.dimensions,lots=a.lots,fitted=a.fitted)
+    if a.research:state['research']=a.research
     if a.scrapped:state['scrapped']=sorted(a.scrapped)
     if a.usage:state['usage']=a.usage
     if a.cover:state['cover']=a.cover

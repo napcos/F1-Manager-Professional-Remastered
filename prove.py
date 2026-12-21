@@ -1,6 +1,7 @@
-"""Simulazione isolata, senza addebiti o avanzamento del calendario."""
+"""Simulazione libera e collaudo dei progetti in pista."""
 import native
-from production import warehouse
+from production import warehouse,latest
+import tecnica,sinistri
 
 BASE=(30,30,9,2,100,0)
 LIMITS=((0,90,5),(0,90,5),(1,17,1),(1,5,1),(10,100,10),(0,1,1))
@@ -16,6 +17,69 @@ def restore(a,settings):
     a.test_car=0
     a.test_result=None
     a.test_reference={}
+    a.test_seat=0
+    a.test_note=''
+    a.research=settings.get('research',{})
+    valid={project(a,j) for j in range(len(a.orders))}
+    if type(a.research)!=dict or any(k not in valid or type(row)!=list or len(row)!=2 or
+        any(type(n)!=int for n in row) or not 0<=row[1]<=row[0]<=160 for k,row in a.research.items()):
+        raise ValueError('Esperienza progetto non valida')
+
+def project(a,j):
+    spec=a.specs[j]
+    if not spec or not a.lots[j]:return None
+    own,rev,grade=spec[3]
+    return '-'.join(map(str,[a.orders[j][1],int(own),rev,grade,*a.lots[j]]))
+
+def eligible(a,j):
+    return project(a,j) if tecnica.valid(a.lots[j],a.rules[1][a.orders[j][1]]) else None
+
+def development(a,i):
+    u=latest(a,i)
+    k=eligible(a,u.lotto) if u else None
+    points,used=a.research.get(k,(0,0))
+    upgrade=None
+    if k:
+        source=a.specs[u.lotto][3]
+        if a.designs[i][1]<=source[1] and a.dimensions[i]==a.lots[u.lotto]:
+            upgrade=native.develop(points,used,source[2])
+    return k,points,used,upgrade
+
+def upgrade(a,i):
+    k,points,used,result=development(a,i)
+    if not result:return
+    own,rev,_=a.specs[latest(a,i).lotto][3]
+    a.research[k]=[points,result[0]]
+    a.designs[i]=[own,rev+1,result[1]]
+    a.store()
+
+def pilots(a):
+    year=a.season.today.year
+    return [a.pair[a.test_car]]+[i for role,i,start,end,*_ in sorted(a.driver_deals)
+                                if role>=3 and start<=year<=end]
+
+def session(a,driver):
+    s=a.season
+    if s.today==s.end or any(0<=(day-s.today).days<=3 for day in s.dates):
+        return 'Collaudo sospeso durante la preparazione e il GP.'
+    if a.cargo and (a.cargo['away'] or a.cargo['cars'][a.test_car]):
+        return 'Vettura impegnata nella trasferta.'
+    if sinistri.faults(a,a.test_car):
+        return 'Ripara o sostituisci i pezzi danneggiati.'
+    units=warehouse(a)
+    keys=[]
+    for uid in a.fitted[a.test_car]:
+        if uid and a.lots[units[uid-1].lotto] and not eligible(a,units[uid-1].lotto):
+            return 'Sostituisci i componenti fuori regolamento.'
+        keys.append(eligible(a,units[uid-1].lotto) if uid else None)
+    if not any(keys):return 'Monta almeno un pezzo conforme con progetto noto.'
+    rows=[[int(bool(k)),*a.research.get(k,(0,0))] for k in keys]
+    count,after=native.track_test(driver,a.eco.drivers[driver].intelligence,rows)
+    if not count:return 'Esperienza massima raggiunta per questi pezzi.'
+    a.research.update((k,row) for k,row in zip(keys,after) if k)
+    day=s.today
+    a.mail.advance(a,1)
+    return f'Collaudo del {day.strftime("%d.%m.%Y")} concluso • Progetti aggiornati  {count}'
 
 def key(a):
     return str(2*a.test_gp+a.test_car)
@@ -35,10 +99,13 @@ def parts(a,car=None):
     return values
 
 def action(a,cmd,n):
+    a.test_note=''
     if cmd=='test_gp':a.test_gp=(a.test_gp+n)%17
     elif cmd=='test_car':a.test_car=1-a.test_car
-    elif cmd=='test_run':
-        args=(a.lap_data,a.team,a.pair[a.test_car],a.test_gp)
+    elif cmd=='test_pilot':a.test_seat=(a.test_seat+1)%len(pilots(a))
+    elif cmd in ('test_run','test_day'):
+        driver=pilots(a)[a.test_seat]
+        args=(a.lap_data,a.team,driver,a.test_gp)
         setup=a.setups.get(key(a),BASE)
         try:
             result=native.laps(*args,setup,parts(a))
@@ -46,9 +113,16 @@ def action(a,cmd,n):
         except ValueError:
             a.test_result=False
             return
-        prev=a.test_reference.get(key(a))
+        if cmd=='test_day':
+            day=a.season.today
+            a.test_note=session(a,driver)
+            if a.season.today==day:
+                a.test_result=None
+                return
+        ref=(key(a),driver)
+        prev=a.test_reference.get(ref)
         a.test_result=(result,stock,prev)
-        a.test_reference[key(a)]=result[0]
+        a.test_reference[ref]=result[0]
         return
     elif cmd=='test_setting':
         row=a.setups.setdefault(key(a),list(BASE))
@@ -69,7 +143,11 @@ def draw(a,text,btn,gold,panel):
     btn(71,131,62,49,'‹','test_gp',-1)
     text(407,155,a.pages[0][a.test_gp],26,gold,'mm',510)
     btn(678,131,62,49,'›','test_gp',1)
-    btn(786,131,580,49,f'Vettura {a.test_car+1}   /   '+a.drivers[a.pair[a.test_car]]+'    ›','test_car')
+    btn(786,131,170,49,f'Vettura {a.test_car+1}  ›','test_car')
+    pool=pilots(a)
+    label=('Coll. ' if a.test_seat else '')+a.drivers[pool[a.test_seat]]
+    if len(pool)>1:btn(968,131,398,49,label+'  ›','test_pilot')
+    else:text(1167,155,label,22,gold,'mm',380)
     x,y,s,t,c,w=a.setups.get(key(a),BASE)
     labels=('Ala anteriore','Ala posteriore','Sospensioni','Gomme','Stato iniziale','Pista')
     vals=(f'{x}°',f'{y}°',str(s),'Pioggia' if t==5 else f'Slick {t}',f'{c}%','Bagnata' if w else 'Asciutta')
@@ -79,8 +157,9 @@ def draw(a,text,btn,gold,panel):
         btn(385,top,70,44,'−','test_setting',2*i)
         text(561,top+22,val,23,gold,'mm')
         btn(666,top,70,44,'+','test_setting',2*i+1)
-    btn(82,597,254,51,'Ripristina assetto','test_reset')
-    btn(353,597,384,51,'Simula 3 giri','test_run',0,True)
+    btn(82,597,152,51,'Ripristina','test_reset')
+    btn(245,597,202,51,'Simula 3 giri','test_run',0,True)
+    btn(458,597,279,51,'Collaudo • 1 giorno','test_day')
     panel(785,205,584,451)
     text(813,239,'PROVA INDIVIDUALE',22,gold)
     text(1338,239,'Pezzi montati   '+str(sum(bool(i) for i in a.fitted[a.test_car])),18,'white','rm')
@@ -93,5 +172,5 @@ def draw(a,text,btn,gold,panel):
             text(1338,298+i*48,val,23,gold,'rm',185)
     else:
         text(1076,370,'Seleziona Simula 3 giri' if a.test_result is None else 'Prova non riuscita',24,'white','mm')
-    text(813,589,'Assetto salvato per circuito e vettura.',18,gold)
-    text(813,621,'Stima senza costi, usura permanente o cambio data.',17,width=520)
+    text(813,589,a.test_note or 'Il collaudo aggiorna i progetti dei pezzi montati.',18,gold,width=525)
+    text(813,621,'Simula 3 giri lascia invariati data e progetti.',17,width=520)

@@ -528,7 +528,7 @@ class Career(Offices):
             self.department=0
         elif cmd=='department':
             self.department=n
-            if n==6:self.test_result=None
+            if n==6:self.test_result=None;self.test_note=''
         elif self.screen=='factory' and self.department==6 and cmd.startswith('test_'):
             prove.action(self,cmd,n)
         elif cmd=='part':self.part=n
@@ -550,11 +550,14 @@ class Career(Offices):
             else:
                 unit=next((x for x in production.warehouse(self) if x.id==n),None)
                 if unit:production.fit(self,unit.indice,n)
+        elif cmd=='develop' and self.screen=='factory' and self.department==2:
+            prove.upgrade(self,self.part)
         elif cmd=='revision' and self.screen=='factory' and self.department==2:
             if production.latest(self,self.part):
                 source=production.source_spec(self,self.part)
                 if source:
                     own,rev,grade=source[3]
+                    if self.designs[self.part][1]>rev:return
                     self.designs[self.part]=[own,rev+1,grade]
                     self.store()
         elif cmd=='base_design':

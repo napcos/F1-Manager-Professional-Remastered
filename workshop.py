@@ -77,7 +77,7 @@ def draw(skin,a,W,H):
         panel(457,128,510,534)
         text(712,171,PARTS[a.part].upper(),26,gold,'mm')
         picture(skin.car,485,214,454,194)
-        text(712,451,design_label(a.designs[a.part]),21,gold,'mm')
+        text(712,451,design_label(a.designs[a.part])+'  •  Livello '+str(a.designs[a.part][2]),21,gold,'mm')
         btn(484,488,196,54,'Base','base_design')
         if source_spec(a,a.part):
             btn(688,488,252,54,'Crea revisione','revision')
@@ -85,8 +85,17 @@ def draw(skin,a,W,H):
         btn(509,570,406,56,'Pianifica produzione','department',1)
         text(1000,167,'REPARTO',25,gold)
         people(1 if k==1 else 0,1000,230)
-        text(1000,564,'TOTALE PIANIFICATO',17,gold)
-        text(1000,608,str(sum(a.production))+' pezzi',26)
+        import prove
+        key,points,used,upgrade=prove.development(a,a.part)
+        text(1000,497,'ESPERIENZA IN PISTA',17,gold)
+        text(1000,537,f'{points}/160  •  Disponibili {points-used}' if key else 'Nessun progetto conforme',21)
+        if upgrade:btn(1000,568,344,54,'Evolvi al livello '+str(upgrade[1]),'develop')
+        elif key:
+            reason='Servono 30 punti disponibili'
+            if a.designs[a.part][1]>source_spec(a,a.part)[3][1]:reason='Nuova revisione da produrre'
+            elif source_spec(a,a.part)[3][2]==5:reason='Livello massimo'
+            elif points-used>=30:reason='Verifica le misure del progetto'
+            text(1000,594,reason,18,gold,width=346)
     else:
         for i,name in enumerate(('Vettura 1','Vettura 2','Muletto')):
             btn(76,150+i*80,316,61,name,'vehicle',i,a.vehicle==i)
