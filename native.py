@@ -344,7 +344,7 @@ def staff_range(kind,count):
     return out[:]
 
 _overhead=bind('gestione348',I,P,I)
-_department=bind('reparto348',I,S,I,I,I,I,P)
+_department=bind('reparto349',I,S,I,I,I,I,P,I,I,P)
 def overhead(counts,investments):
     if len(counts)!=5:raise ValueError('Strutture')
     cost=_overhead((I*5)(*counts),investments)
@@ -352,9 +352,13 @@ def overhead(counts,investments):
     return cost
 
 def department_work(tables,slot,level,sites,crew):
+    return design_quote(tables,slot,level,sites,crew,0,0)[0]
+
+def design_quote(tables,slot,level,sites,crew,x,y):
     if len(crew)!=5:raise ValueError('Organico')
-    v=_department(tables,len(tables),slot,level,sites,(I*5)(*crew))
+    cost=I()
+    v=_department(tables,len(tables),slot,level,sites,(I*5)(*crew),x,y,c.byref(cost))
     if v<0:raise ValueError('Parametri reparto')
-    return v
+    return v,cost.value
 
 drag_reduction=bind('resistenza348',I,I,I,I)

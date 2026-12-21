@@ -71,7 +71,7 @@ extern "C" int garage320(const int* tipi,int n,int* montati,int autoId,int tipo,
 extern "C" int tecnica323(const char* dati,int n,unsigned seme,int mesi,int team,int anni,
                           const int* livelli,int* limiti,float* rivali) noexcept {
  using namespace officina;
- if(!dati||(n!=552&&n!=576&&n!=672&&n!=708)||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
+ if(!dati||(n!=552&&n!=576&&n!=672&&n!=708&&n!=960)||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
  try {
   Bytes b(2128586,0);
   for(int p:{0xcc40,0xcf30,0xcfa0,0xd00c,0xf410,0xf460,0xf4b0}){
@@ -111,9 +111,17 @@ static auto componenti346(const int* bonus){
   int delta=0,i=0;
   for(int tipo:{2,3,14,16,15,11,13,12,6}){
    // Nei vecchi salvataggi il punteggio era compreso fra -10 e 15.
-   int code=bonus[i++],drag=code>=32?code/32:0,q=code-32*drag;
+   int code=bonus[i++];
+   int axes=code/1024;
+   code%=1024;
+   int x=axes%65,y=axes/65;
+   check(axes>=0&&y<=64,"Assi progetto");
+   int drag=code>=32?code/32:0,q=code-32*drag;
    check(q>=-10&&q<=15&&drag<=20,"Qualita");
-   autoTest.parti[tipo]=Elemento{1000-35*q,{60+q,drag?std::max((60+q)/2,50-q-drag):50-q,60+q,2200}};
+   // La base storica rimane approssimata. Un passo vale 100/160.
+   int first=std::min(100,60+q+x*100/160);
+   int second=std::min(100,60+q+y*100/160);
+   autoTest.parti[tipo]=Elemento{1000-35*q,{first,drag?std::min(50-q,std::max(first/2,50-q-drag)):50-q,second,2200}};
    delta-=35*q;
   }
   return std::make_pair(autoTest,delta);
@@ -587,7 +595,7 @@ extern "C" int galleria346(const char* data,int n,const int* bonus,int front,int
 // Due vetture possono condividere il progetto, anche con matricole diverse.
 extern "C" int ricerca346(const char* data,int n,int level,const int* ids,int* points) noexcept {
  using namespace officina;
- if(!data||(n!=576&&n!=672&&n!=708)||!ids||!points)return -1;
+ if(!data||(n!=576&&n!=672&&n!=708&&n!=960)||!ids||!points)return -1;
  try {
   Bytes exe(2128586,0);
   exe.replace(620032+0x13435,24,data+552,24);
@@ -619,7 +627,7 @@ extern "C" int ricerca346(const char* data,int n,int level,const int* ids,int* p
 extern "C" int stabilimento347(const char* data,int n,int team,const char* tables,int size,unsigned seed,const int* jobs,int count,
                                int* plots,int* active,int* quotes) noexcept {
  using namespace officina;
- if(!data||n!=94944||!tables||(size!=672&&size!=708)||team<0||team>=19||count<0||count>24||(!jobs&&count)||
+ if(!data||n!=94944||!tables||(size!=672&&size!=708&&size!=960)||team<0||team>=19||count<0||count>24||(!jobs&&count)||
     !plots||!active||!quotes)return 0;
  try {
   Stabilimento site(Bytes(data+n-19*1212,19*1212),team+1,0);
@@ -687,7 +695,7 @@ extern "C" int gestione348(const int* counts,int investments) noexcept {
 }
 
 // C7C2F: produttività in funzione di sedi attive e meccanici nelle cinque fasce.
-extern "C" int reparto348(const char* tables,int size,int slot,int level,int sites,const int* crew) noexcept {
+extern "C" int reparto349(const char* tables,int size,int slot,int level,int sites,const int* crew,int x,int y,int* cost) noexcept {
  using namespace officina;
  if(!crew||sites<0||sites>24||slot<0||slot>9||level<1||level>5)return -1;
  int n=0,skill=0;
@@ -701,14 +709,17 @@ extern "C" int reparto348(const char* tables,int size,int slot,int level,int sit
   float penalty=ratio<3?3-ratio:ratio>6?(ratio-6)/6:1;
   return std::max(0,3-int(std::round(penalty)));
  }
- if(!tables||size!=708)return -1;
+ if(!tables||size!=960||!cost||x<0||x>64||y<0||y>64)return -1;
  try {
   float factor=ratio<2?3-ratio:ratio>6?1+(ratio-6)*.3:1-(ratio-2)*.125;
   factor*=1-((n?float(skill)/n:0)-1)*.1;
   Bytes b(2128586,0);
-  b.replace(0x1ee600+0xd348,36,tables+672,36);
-  // Il modello a livelli non conserva ancora i cursori del disegno.
-  return std::max(1,Disegno::preventivo(b,slot,level,factor,0,0).giorni);
+  b.replace(0x1ee600+0xd348,72,tables+672,72);
+  b.replace(0x1ee600+0xcc84,216,tables+744,216);
+  // 59D0D e 59D9F: differenze dei cursori CE94 e CE98 dalla base.
+  auto quote=Disegno::preventivo(b,slot,level,factor,x,y);
+  *cost=quote.costo;
+  return std::max(1,quote.giorni);
  }catch(...){return -1;}
 }
 

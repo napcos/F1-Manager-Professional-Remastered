@@ -37,6 +37,12 @@ class Cash:
         if type(self.repairs)!=list:raise ValueError('Riparazioni')
         for stamp,cost in self.repairs:
             if date.fromisoformat(stamp)>a.season.today or type(cost)!=int or not 0<=cost<=150000000:raise ValueError('Riparazione')
+        self.drawings=(state or {}).get('drawings',[])
+        if type(self.drawings)!=list:raise ValueError('Progettazione')
+        for stamp,cost in self.drawings:
+            day=date.fromisoformat(stamp)
+            if day.year!=self.year or day>a.season.today or type(cost)!=int or not 0<cost<=1500000:
+                raise ValueError('Spesa progetto')
         self.initial=a.history[-1]['balance'] if a.history else a.eco.initial
         self.rows=[]
         self.sponsor=None
@@ -88,7 +94,7 @@ class Cash:
 
     @property
     def spent(self):
-        return sum(cost for _,cost in self.fees+self.repairs+self.dismissals+self.construction)+sum(n*cost for stamp,_,n,cost,_ in self.orders if stamp[:4]==str(self.year))
+        return sum(cost for _,cost in self.fees+self.repairs+self.dismissals+self.construction+self.drawings)+sum(n*cost for stamp,_,n,cost,_ in self.orders if stamp[:4]==str(self.year))
 
     def staff_cost(self,month=None):
         rows=[r for k,r in self.staff_prizes.items() if month is None or self.prizes[k][0]==month]
@@ -111,7 +117,7 @@ class Cash:
     def net_row(self,m):
         row=self.rows[m-self.first].copy()
         row[-1]-=sum(n*price for stamp,_,n,price,_ in self.orders if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
-        row[-1]-=sum(cost for stamp,cost in self.fees+self.repairs+self.dismissals+self.construction if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
+        row[-1]-=sum(cost for stamp,cost in self.fees+self.repairs+self.dismissals+self.construction+self.drawings if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
         row[-1]+=self.sport(m)
         self.add_bonuses(row,m)
         return row
@@ -126,6 +132,7 @@ class Cash:
         if self.staff_prizes:state['staff_prizes']=self.staff_prizes
         if self.prizes:state['prizes']=self.prizes
         if self.dismissals:state["dismissals"]=self.dismissals
+        if self.drawings:state['drawings']=self.drawings
         if self.repairs:state['repairs']=self.repairs
         if self.sponsor:state['agreed']=self.agreed
         return state

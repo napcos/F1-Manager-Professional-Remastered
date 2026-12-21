@@ -33,7 +33,8 @@ def project(a,j):
     spec=a.specs[j]
     if not spec or not a.lots[j]:return None
     own,rev,grade=spec[3]
-    return '-'.join(map(str,[a.orders[j][1],int(own),rev,grade,*a.lots[j]]))
+    axes=a.lot_axes[j]
+    return '-'.join(map(str,[a.orders[j][1],int(own),rev,grade,*a.lots[j],*(axes if any(axes) else [])]))
 
 def eligible(a,j):
     return project(a,j) if tecnica.valid(a.lots[j],a.rules[1][a.orders[j][1]]) else None
@@ -101,6 +102,8 @@ def parts(a,car=None):
                 score=min(15,2*quality+min(4,rev)+material-3)
                 # I cinque bit bassi conservano il punteggio storico nei dati GP.
                 score+=32*a.drag.get(project(a,unit.lotto),0)
+                x,y=a.lot_axes[unit.lotto]
+                score+=1024*(x+65*y)
         values.append(score)
     return values
 

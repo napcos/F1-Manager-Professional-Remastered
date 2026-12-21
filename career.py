@@ -559,6 +559,11 @@ class Career(Offices):
             else:
                 unit=next((x for x in production.warehouse(self) if x.id==n),None)
                 if unit:production.fit(self,unit.indice,n)
+        elif cmd=='design_axis' and self.screen=='factory' and self.department==2 and 0<=n<130:
+            i=self.part
+            if not production.pending(self,i):
+                axis,value=divmod(n,65)
+                self.draft[i][axis]=min(value,64-production.origin_axes(self,i)[axis])
         elif cmd=='develop' and self.screen=='factory' and self.department==2:
             prove.upgrade(self,self.part)
         elif cmd=='revision' and self.screen=='factory' and self.department==2:
@@ -568,7 +573,9 @@ class Career(Offices):
                     own,rev,grade=source[3]
                     if self.designs[self.part][1]>rev:return
                     if production.begin_design(self,self.part,[own,rev+1,grade]):self.store()
-        elif cmd=='base_design' and not production.pending(self,self.part):
+        elif cmd=='base_design' and self.screen=='factory' and self.department==2 and not production.pending(self,self.part):
+            self.design_axes[self.part]=[0,0]
+            self.draft[self.part]=[0,0]
             self.designs[self.part]=[True,0,1]
             self.store()
         elif cmd=='quantity':

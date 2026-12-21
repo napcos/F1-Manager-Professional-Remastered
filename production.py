@@ -13,6 +13,15 @@ SLOTS=(1,8,0,3,4,2,5,6,7)
 def setup(a,settings=None):
     a.fitted=[[0]*9 for _ in range(3)]
     a.selection={}
+    a.draft=[[0,0] for _ in PARTS]
+    def axes(name,count):
+        rows=(settings or {}).get(name,[[0,0] for _ in range(count)])
+        if type(rows)!=list or len(rows)!=count or any(
+                type(r)!=list or len(r)!=2 or any(type(v)!=int or not 0<=v<=64 for v in r)
+                for r in rows):raise ValueError('Parametri progetto')
+        return rows
+    a.design_axes=axes('design_axes',9)
+    a.lot_axes=axes('lot_axes',len(a.orders))
     a.design_due=(settings or {}).get('design_due',{})
     if type(a.design_due)!=dict or any(k not in {str(i) for i in range(9)} or
             type(v)!=str or not date(1997,1,1)<=date.fromisoformat(v)<=date.max
@@ -79,6 +88,8 @@ def fit(a,i,uid):
 def snapshot(a):
     state=dict(material=a.material,resources=a.resources,specs=a.specs,designs=a.designs)
     state.update(setups=a.setups,seed=a.seed,dimensions=a.dimensions,lots=a.lots,fitted=a.fitted)
+    if any(map(any,a.design_axes)):state['design_axes']=a.design_axes
+    if any(map(any,a.lot_axes)):state['lot_axes']=a.lot_axes
     if a.design_due:state['design_due']=a.design_due
     if a.drag:state['drag']=a.drag
     if a.research:state['research']=a.research
@@ -160,15 +171,27 @@ def pending(a,i):
     due=a.design_due.get(str(i))
     if due and date.fromisoformat(due)>a.season.today:return date.fromisoformat(due)
 
-def design_days(a,i):
+def origin_axes(a,i):
+    u=latest(a,i)
+    return a.lot_axes[u.lotto] if u else [0,0]
+
+def design_quote(a,i):
     head=a.engineers.heads[0]
-    if head is None:return 0
-    return native.department_work(a.tables,SLOTS[i],a.engineers.people[head].rating,
-                                  a.facilities[0],[r[0] for r in a.crew[:5]])
+    if head is None:return 0,0
+    return native.design_quote(a.tables,SLOTS[i],a.engineers.people[head].rating,
+                               a.facilities[0],[r[0] for r in a.crew[:5]],*a.draft[i])
+
+def design_days(a,i):
+    return design_quote(a,i)[0]
 
 def begin_design(a,i,design):
-    days=design_days(a,i)
+    days,cost=design_quote(a,i)
     if pending(a,i) or not days or days>(date.max-a.season.today).days:return False
+    axes=[v+d for v,d in zip(origin_axes(a,i),a.draft[i])]
+    if max(axes)>64 or cost>a.cash.balance:return False
+    a.cash.drawings.append([a.season.today.isoformat(),cost])
+    a.design_axes[i]=axes
+    a.draft[i]=[0,0]
     a.designs[i]=design
     a.design_due[str(i)]=(a.season.today+timedelta(days=days)).isoformat()
     return True
@@ -193,6 +216,7 @@ def action(a,cmd):
         price,days,quality=quote(a)
         a.orders.append([a.season.today.isoformat(),i,a.production[i],price,days])
         a.lots.append(a.dimensions[i].copy())
+        a.lot_axes.append(a.design_axes[i].copy())
         a.specs.append([a.material,a.resources,quality,a.designs[i].copy()])
         a.production[i]=0
         a.confirm_order=False

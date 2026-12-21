@@ -17,7 +17,7 @@ def accounts(a):
     left=[(101,'Banca',c.initial,None),(121,'Merchandising',0,None),(143,'Premi',sum(r[1] for r in c.prizes.values()),6),
           (164,sponsor,inc,0),(325,'Altri sponsor',0,None),(347,'Deficit',max(0,-c.balance),4)]
     right=[(101,'Banca',0,None),(121,'Merchandising',0,None),(141,'Costruzioni',sum(v for _,v in c.construction),7),
-           (152,'Gestione',sum(v for _,v in c.fees)+c.running_cost(),8),(183,'Modulo vettura',0,None),(194,'Parti vettura',c.spent-sum(v for _,v in c.fees+c.dismissals+c.construction),5),
+           (152,'Gestione',sum(v for _,v in c.fees)+c.running_cost(),8),(183,'Modulo vettura',sum(v for _,v in c.drawings),9),(194,'Parti vettura',c.spent-sum(v for _,v in c.fees+c.dismissals+c.construction+c.drawings),5),
            (205,'Materiali',0,None),(216,'Trasporto',0,None),(227,'Gomme',0,None),
            (238,'Carburante',0,None),(249,'Motori',0,None),(265,'Piloti',pil,1),
            (276,'Ingegneri',eng,3),(287,'Meccanici',mech,2),(305,'Tasse d’ingresso',0,None),
@@ -79,9 +79,10 @@ def draw(a,W,H):
                         if earned:
                             text(51,223+12*(m-1),MONTHS[m-1][:3],8.8)
                             text(191,223+12*(m-1),amount(earned),9,'rm',106)
-                elif field in (7,8):
+                elif field in (7,8,9):
+                    entries={7:c.construction,8:c.fees,9:c.drawings}[field]
                     for m in range(1,13):
-                        paid=sum(cost for stamp,cost in (c.construction if field==7 else c.fees) if int(stamp[5:7])==m)
+                        paid=sum(cost for stamp,cost in entries if int(stamp[5:7])==m)
                         if field==8 and c.first<=m<c.first+len(c.rows):paid+=c.management(m)
                         if paid:
                             text(51,223+12*(m-1),MONTHS[m-1][:3],8.8)

@@ -82,19 +82,37 @@ def draw(skin,a,W,H):
             btn(67,178+53*i,368,46,label,'part',i,i==a.part)
         panel(457,128,510,534)
         text(712,171,PARTS[a.part].upper(),26,gold,'mm')
-        picture(skin.car,485,214,454,194)
-        text(712,451,design_label(a.designs[a.part])+'  •  Livello '+str(a.designs[a.part][2]),21,gold,'mm')
+        picture(skin.car,485,194,454,101)
+        text(712,311,design_label(a.designs[a.part])+'  •  Livello '+str(a.designs[a.part][2]),20,gold,'mm')
         due=production.pending(a,a.part)
-        days=production.design_days(a,a.part)
+        days,price=production.design_quote(a,a.part)
+        source=source_spec(a,a.part)
+        ready=source and a.designs[a.part][1]>source[3][1]
+        editable=source and not due and not ready and days
+        base=production.origin_axes(a,a.part) if editable else a.design_axes[a.part]
+        for axis,label in enumerate(('Parametro A','Parametro B')):
+            y=351+42*axis
+            v=base[axis]+(a.draft[a.part][axis] if editable else 0)
+            text(481,y,label,18)
+            d.rectangle(box(609,y-6,260,12),fill='#17151c',outline='#aaa')
+            if base[axis]:d.rectangle(box(609,y-5,4*base[axis],10),fill='#798a96')
+            if v>base[axis]:d.rectangle(box(609+4*base[axis],y-5,4*(v-base[axis]),10),fill='#ac57cb')
+            d.rectangle(box(609+4*v,y-12,4,24),fill=gold)
+            text(943,y,f'+{v}',19,gold,'rm')
+            if editable:
+                for pos in range(65):
+                    a.buttons.append((*box(609+4*pos,y-18,4,36),('design_axis',65*axis+max(0,pos-base[axis]))))
         if due:
-            text(712,515,f'In progettazione fino al {due:%d.%m.%Y}',21,gold,'mm')
+            text(712,483,f'In progettazione fino al {due:%d.%m.%Y}',21,gold,'mm')
         else:
             btn(484,488,196,54,'Base','base_design')
-            source=source_spec(a,a.part)
             if not source:text(813,514,'Serve un pezzo prodotto',16,'white','mm')
             elif not days:text(813,514,'Assegna un progettista',16,'white','mm')
-            elif a.designs[a.part][1]>source[3][1]:text(813,514,'Revisione pronta',16,gold,'mm')
-            else:btn(688,488,252,54,f'Revisione • {days} gg','revision')
+            elif ready:text(813,514,'Revisione pronta',16,gold,'mm')
+            else:
+                text(712,450,f'{days} giorni   •   Costo {money(price)}',22,gold,'mm')
+                if price>a.cash.balance:text(813,514,'Fondi insufficienti',18,gold,'mm')
+                else:btn(688,488,252,54,'Avvia revisione','revision')
         btn(509,570,406,56,'Pianifica produzione','department',1)
         text(1000,167,'REPARTO',25,gold)
         people(1 if k==1 else 0,1000,230)
@@ -103,10 +121,11 @@ def draw(skin,a,W,H):
         cost=prove.native.design_cost(prove.engineer(a,0))
         text(1000,497,'ESPERIENZA PROGETTO',17,gold)
         text(1000,537,f'{points}/160  •  Disponibili {points-used}' if key else 'Nessun progetto conforme',21)
-        if upgrade and not due:btn(1000,568,344,54,f'Livello {upgrade[1]} • {upgrade[0]-used} pt • {days} gg','develop')
+        if upgrade and not due and price<=a.cash.balance:btn(1000,568,344,54,f'Livello {upgrade[1]} • {upgrade[0]-used} pt • {days} gg','develop')
         elif key:
             reason=f'Servono {cost} punti disponibili' if cost else 'Assegna un progettista'
             if due:reason='Disegno in corso'
+            elif upgrade and price>a.cash.balance:reason='Fondi insufficienti'
             elif a.designs[a.part][1]>source_spec(a,a.part)[3][1]:reason='Nuova revisione da produrre'
             elif source_spec(a,a.part)[3][2]==5:reason='Livello massimo'
             elif cost and points-used>=cost:reason='Verifica le misure del progetto'
