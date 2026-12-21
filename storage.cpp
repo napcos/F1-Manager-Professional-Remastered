@@ -2,9 +2,18 @@
 #include <cerrno>
 #include <cstring>
 #include <fstream>
+#include <filesystem>
 #include <string>
 #include <memory>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
 #include <unistd.h>
+#endif
 #include <fcntl.h>
 #if __has_include(<json-c/json.h>)
 #include <json-c/json.h>
@@ -100,7 +109,7 @@ int normalize(const std::string& data,bool career,const int* roster=nullptr){
 }
 }
 extern "C" int load_game(const char* path,int career,const char** out,const int* roster) try {
-    std::ifstream file(path,std::ios::binary|std::ios::ate);
+    std::ifstream file(std::filesystem::u8path(path),std::ios::binary|std::ios::ate);
     if(!file)return errno?errno:EIO;
     auto length=file.tellg();
     if(length<0 || size_t(length)>limit)return EFBIG;
@@ -114,6 +123,20 @@ extern "C" int load_game(const char* path,int career,const char** out,const int*
 extern "C" int save_game(const char* path,int career,const char* data,const int* roster) try {
     int err=normalize(data,career,roster);
     if(err)return err;
+#ifdef _WIN32
+    auto target=std::filesystem::u8path(path);
+    auto tmp=target.wstring()+L".tmp-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64());
+    HANDLE fd=CreateFileW(tmp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(fd==INVALID_HANDLE_VALUE)return EACCES;
+    DWORD written=0;
+    bool ok=WriteFile(fd,result.data(),DWORD(result.size()),&written,nullptr)
+            &&written==result.size()&&FlushFileBuffers(fd);
+    if(!CloseHandle(fd))ok=false;
+    if(!ok||!MoveFileExW(tmp.c_str(),target.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){
+        DeleteFileW(tmp.c_str());
+        return EIO;
+    }
+#else
     std::string name(path),tmp=name+".XXXXXX";
     auto slash=name.find_last_of('/');
     auto dir=slash==std::string::npos?".":name.substr(0,slash+1);
@@ -132,5 +155,6 @@ extern "C" int save_game(const char* path,int career,const char* data,const int*
     if(err){unlink(tmp.c_str());return err;}
     int folder=open(dir.c_str(),O_DIRECTORY|O_RDONLY);
     if(folder>=0){fsync(folder);close(folder);}
+#endif
     return 0;
 } catch(...) {return ENOMEM;}

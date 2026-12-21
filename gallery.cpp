@@ -1,3 +1,7 @@
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include "disc.hpp"
 #include <algorithm>
 #include <vector>
@@ -100,6 +104,9 @@ struct Gallery{
  }
 };
 int main(int argc,char** argv)try{
+#ifdef _WIN32
+ _setmode(_fileno(stdout),_O_BINARY);
+#endif
  check(argc==2||(argc==3&&string(argv[2])=="--pack"),"Uso: gallery F1_PRO.iso > galleria.html");
  Disc disc(argv[1]);
  if(argc==3){

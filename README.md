@@ -1,6 +1,6 @@
 # F1 Manager Professional Remastered
 
-F1man è un progetto in sviluppo per riportare il gestionale **F1 Manager Professional** su Linux, con grafica widescreen e supporto alle risoluzioni moderne. L’obiettivo è conservare le meccaniche dell’edizione originale, dalla gestione economica della scuderia alla progettazione delle monoposto e ai weekend di gara.
+F1man è un progetto in sviluppo per riportare il gestionale **F1 Manager Professional** su Linux e Windows x64, con grafica widescreen e supporto alle risoluzioni moderne. L’obiettivo è conservare le meccaniche dell’edizione originale, dalla gestione economica della scuderia alla progettazione delle monoposto e ai weekend di gara.
 
 Il progetto combina C++17 e Python 3. Durante la compilazione importa i dati e le risorse dalla **ISO dell’edizione italiana originale**, che devi fornire tu. L’immagine del disco non è inclusa nel repository.
 
@@ -10,7 +10,7 @@ Il completamento complessivo è stimato al **45%** rispetto all’obiettivo dell
 
 | Area | Completamento stimato | Cosa resta da fare |
 |---|---:|---|
-| Compilazione Linux e importazione dalla ISO | 90% | Verificare la compilazione sulle distribuzioni elencate sotto. |
+| Compilazione e importazione dalla ISO | 90% | Verificare la build su Windows e sulle distribuzioni Linux elencate sotto. |
 | Carriera, calendario e salvataggi | 80% | Completare l’archivio storico e verificare gli spareggi in campionato. |
 | Piloti, ingegneri e meccanici | 70% | Verificare il contributo dei collaudatori allo sviluppo e verificare la progressione dei meccanici. |
 | Sviluppo, fabbrica e magazzino | 70% | Verificare i costi della galleria e gli effetti delle sedi di progettazione e aerodinamica. |
@@ -25,7 +25,9 @@ Il completamento complessivo è stimato al **45%** rispetto all’obiettivo dell
 
 La percentuale complessiva è la media semplice delle 12 stime, con lo stesso peso per ogni area. I valori sono indicativi e non misurano il tempo di sviluppo residuo o la percentuale di test superati.
 
-## Dipendenze
+Per generare un eseguibile Windows da Windows o da Linux, segui la [guida per Windows x64](#compilazione-per-windows-x64).
+
+## Dipendenze per Linux
 
 Servono Git, un compilatore C++17, GNU Make, Zip, json-c, SDL3 o SDL2, i font DejaVu, Python 3 con le intestazioni di sviluppo e `python3-config`, NumPy e Pillow 9.1 o successivo con supporto FreeType. Il Makefile usa SDL3 se trova `/usr/include/SDL3/SDL.h`, altrimenti usa SDL2.
 
@@ -85,7 +87,7 @@ sudo emerge --ask dev-vcs/git sys-devel/gcc dev-build/make \
   dev-lang/python dev-python/numpy dev-python/pillow
 ```
 
-## Compilazione e avvio
+## Compilazione e avvio su Linux
 
 Clona il repository e apri la cartella del progetto. Se hai già scaricato i sorgenti, apri direttamente la cartella che contiene il Makefile.
 
@@ -125,3 +127,82 @@ La compilazione esegue un test automatico e crea `dist/F1man`. Puoi ripetere il 
 ```
 
 Dopo la compilazione puoi avviare il gioco senza la ISO. Mantieni installati Python, NumPy, Pillow, SDL, json-c e i font DejaVu. Se cambia la versione principale o secondaria di Python, ricompila il progetto.
+
+## Compilazione per Windows x64
+
+Scegli il sistema da cui compili. Entrambi i percorsi generano `dist/windows/F1man.exe` e i file che servono per eseguirlo. La prima compilazione richiede Internet e la **ISO italiana originale**. Il comando `make windows` importa le risorse dalla ISO e scarica Python 3.13, NumPy, Pillow, SDL2, json-c e i font DejaVu per Windows. Lo script controlla gli hash SHA-256 e conserva gli archivi in `build/windows-cache/`.
+
+### Da Windows con MSYS2
+
+1. Installa [MSYS2](https://www.msys2.org/) per Windows x64 e apri **MSYS2 UCRT64** dal menu Start.
+2. Aggiorna MSYS2 con `pacman -Syu`. Se ti chiede di chiudere il terminale, riapri **MSYS2 UCRT64** e ripeti il comando.
+3. Installa gli strumenti di compilazione nella stessa finestra.
+
+```bash
+pacman -S --needed git make mingw-w64-ucrt-x86_64-gcc curl coreutils tar zstd unzip
+```
+
+Scarica il progetto. Se lo hai già, entra nella cartella che contiene il Makefile.
+
+```bash
+git clone https://github.com/napcos/F1-Manager-Professional-Remastered.git
+cd F1-Manager-Professional-Remastered
+```
+
+Indica il percorso della ISO. In MSYS2 il file `C:\Giochi\F1_PRO.iso` si scrive `/c/Giochi/F1_PRO.iso`. Mantieni le virgolette anche se il percorso contiene spazi.
+
+```bash
+make -j3 windows ISO="/c/Giochi/F1_PRO.iso"
+```
+
+Su Windows lo script esegue automaticamente il test di avvio prima di pubblicare il risultato nella cartella di destinazione.
+
+### Da Linux con MinGW-w64
+
+Il compilatore Linux crea gli strumenti che leggono la ISO. MinGW-w64 compila il launcher e il motore per Windows. Per questa procedura bastano le dipendenze indicate qui sotto. Wine è facoltativo.
+
+**Arch Linux**
+
+```bash
+sudo pacman -S --needed git gcc make mingw-w64-gcc curl coreutils tar zstd unzip
+```
+
+**Ubuntu e Debian**
+
+```bash
+sudo apt update
+sudo apt install git build-essential g++-mingw-w64-x86-64 curl ca-certificates coreutils tar zstd unzip
+```
+
+Su altre distribuzioni verifica che siano disponibili `g++`, `x86_64-w64-mingw32-g++`, GNU Make, Bash, curl, sha256sum, GNU tar, zstd e unzip.
+
+Se hai già i sorgenti, esegui solo il comando `make` dalla cartella del progetto. Sostituisci il percorso della ISO con il tuo.
+
+```bash
+git clone https://github.com/napcos/F1-Manager-Professional-Remastered.git
+cd F1-Manager-Professional-Remastered
+make -j3 windows ISO="$HOME/Scaricati/F1_PRO.iso"
+```
+
+Se la distribuzione fornisce il compilatore con il suffisso `-posix`, specificalo con `WIN_CXX` e lascia `CXX` al compilatore Linux.
+
+```bash
+make -j3 windows WIN_CXX=x86_64-w64-mingw32-g++-posix ISO="$HOME/Scaricati/F1_PRO.iso"
+```
+
+Puoi provare l'eseguibile da Linux con `wine dist/windows/F1man.exe --test`. La compilazione incrociata lascia la verifica di avvio a questo passaggio o al PC Windows.
+
+### Verifica e avvio su Windows
+
+Copia **l'intera cartella `dist/windows`** sul PC Windows. L'eseguibile usa le DLL, il runtime Python, i moduli e i dati contenuti nella cartella. Dopo la compilazione puoi rimuovere la ISO. Conserva la cartella per uso personale perché contiene risorse della tua copia del gioco.
+
+Apri PowerShell nella cartella che contiene `F1man.exe`. Il primo comando esegue un test con una carriera temporanea. Il secondo avvia il gioco in Full HD.
+
+```powershell
+.\F1man.exe --test --size 1920x1080
+.\F1man.exe --size 1920x1080
+```
+
+Puoi anche fare doppio clic su `F1man.exe`. I salvataggi si trovano normalmente in `%USERPROFILE%\.local\share\f1man`. Una nuova compilazione sostituisce la cartella generata `dist/windows`, quindi conserva altrove i file personali.
+
+**Stato della verifica** — La compilazione incrociata da Linux ha generato il launcher e la DLL x64. La compilazione nativa con MSYS2 e l'avvio su Windows restano da verificare.

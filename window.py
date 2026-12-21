@@ -8,7 +8,10 @@ def run(view,width,height,once=False):
     versions=[native.version]
     for version in versions:
         try:
-            lib=C.CDLL({3:'libSDL3.so.0',2:'libSDL2-2.0.so.0'}[version])
+            if os.name=='nt':
+                from pathlib import Path
+                lib=C.CDLL(str(Path(__file__).with_name('SDL2.dll')))
+            else:lib=C.CDLL({3:'libSDL3.so.0',2:'libSDL2-2.0.so.0'}[version])
             break
         except OSError:
             continue
@@ -27,6 +30,7 @@ def run(view,width,height,once=False):
         if not ok: raise RuntimeError(error().decode(errors='replace'))
     def check(code):
         require(code if new else code==0)
+    if os.name=='nt':fn('SetMainReady',None)()
     check(fn('Init',status,C.c_uint32)(0x20))
     from pathlib import Path
     title=('F1man '+Path(__file__).with_name('VERSION').read_text().strip()+' | HD').encode()

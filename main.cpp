@@ -1,6 +1,13 @@
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include "disc.hpp"
 #include "finance.hpp"
 int main(int argc,char** argv)try{
+#ifdef _WIN32
+ _setmode(_fileno(stdout),_O_BINARY);
+#endif
  if(argc==3&&string(argv[2])=="--cargo"){
   Disc d(argv[1]);auto b=d.get("F1.EXE");
   check(b.size()==2128586,"Edizione inattesa");

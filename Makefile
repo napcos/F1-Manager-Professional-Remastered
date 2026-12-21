@@ -129,3 +129,8 @@ build/test_reparti: test_reparti.cpp $(wildcard motore/*.hpp)
 build/test_salario: test_salario.cpp personnel.cpp
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -UNDEBUG $^ -o $@
+
+# Importatori compilati per il sistema ospite, motore e launcher per Windows x64.
+.PHONY: windows
+windows: import-assets
+	bash build-windows.sh $(MODULES)

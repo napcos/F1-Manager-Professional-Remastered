@@ -9,3 +9,6 @@ __pycache__/
 *.ISO
 /carriere/
 /note.json
+
+/f1man.exe
+/gallery.exe

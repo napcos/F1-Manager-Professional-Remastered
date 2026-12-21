@@ -1,7 +1,9 @@
 """Interfaccia al motore incorporato oppure alla libreria di sviluppo."""
 import ctypes as c
 from pathlib import Path
-lib=c.CDLL(None)
+import os
+if os.name=="nt":lib=c.CDLL(str(Path(__file__).with_name("core.dll")))
+else:lib=c.CDLL(None)
 if not hasattr(lib,'video_version'):
     lib=c.CDLL(str(Path(__file__).with_name('core.so')))
 P,I=c.c_void_p,c.c_int
@@ -59,7 +61,7 @@ def place(heads,i,k):
     if not _place(buf,i,k):raise ValueError('Incarico non valido')
     heads[:]=[None if j==-1 else j for j in buf]
 
-import os,json
+import json
 S=c.c_char_p
 _load=bind('load_game',I,S,I,c.POINTER(S),P)
 _save=bind('save_game',I,S,I,S,P)
