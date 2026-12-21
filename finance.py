@@ -243,6 +243,9 @@ def draw_finance(app,btn,txt,d,rect,out):
         inc,pil,mech,eng,contact=f.project(app)
         rows=f.schedule()[:app.months]
         paid,total,cash=native.balance((inc,pil,mech,eng,contact),rows,app.eco.initial,f.principal)
+        overhead=app.months*app.cash.management(min(12,max(app.cash.overhead_from,app.season.today.month)))
+        total+=overhead
+        cash-=overhead
         box(62,252,649,420);box(735,252,642,420)
         txt(89,297,app.teams[team],29,'#ffb545',580)
         for j,(label,value) in enumerate([('Capitale iniziale',app.eco.initial),
@@ -254,8 +257,8 @@ def draw_finance(app,btn,txt,d,rect,out):
         txt(89,625,'Debito residuo   '+money(rows[-1][2]),18,'#d7cdb5')
         quota='quota' if app.months==1 else 'quote'
         txt(761,297,f'Uscite   /   {app.months} {quota} e una gara',24,'#ffb545')
-        for j,(label,value) in enumerate([('Piloti e premi',pil),('Ingegneri',eng),('Meccanici',mech),('Ricerca sponsor',contact),('Rate prestito',paid)]):
-            y=348+48*j
+        for j,(label,value) in enumerate([('Piloti e premi',pil),('Ingegneri',eng),('Meccanici',mech),('Ricerca sponsor',contact),('Rate prestito',paid),('Gestione strutture',overhead)]):
+            y=341+42*j
             txt(763,y,label,21)
             txt(1347,y,money(value),22,anchor='rm')
         txt(763,612,'Giorni di ricerca',19)

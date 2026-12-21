@@ -342,3 +342,19 @@ def staff_range(kind,count):
     out=(I*2)()
     if not _staff_range(kind,count,out):raise ValueError('Reparto non valido')
     return out[:]
+
+_overhead=bind('gestione348',I,P,I)
+_department=bind('reparto348',I,S,I,I,I,I,P)
+def overhead(counts,investments):
+    if len(counts)!=5:raise ValueError('Strutture')
+    cost=_overhead((I*5)(*counts),investments)
+    if cost<0:raise ValueError('Costi di gestione')
+    return cost
+
+def department_work(tables,slot,level,sites,crew):
+    if len(crew)!=5:raise ValueError('Organico')
+    v=_department(tables,len(tables),slot,level,sites,(I*5)(*crew))
+    if v<0:raise ValueError('Parametri reparto')
+    return v
+
+drag_reduction=bind('resistenza348',I,I,I,I)

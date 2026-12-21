@@ -63,6 +63,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert a.research=={k:[30,30]}
     click('department',1)
     if not a.production[0]:click('quantity',1)
+    import production
+    due=production.pending(a,0)
+    assert due and due>a.season.today
+    click("order")
+    assert not a.confirm_order
+    a.refresh()
+    a.start(0)
+    assert production.pending(a,0)==due
+    while a.season.today<due:a.mail.advance(a,1,direct=True)
+    a.action("factory",0)
+    click("department",1)
     click('order')
     click('order_yes')
     assert a.specs[-1][3]==[True,1,2]

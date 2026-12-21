@@ -24,6 +24,7 @@ check: all check-native
 	python test_prove.py "$(ISO)"
 	python test_collaudo345.py "$(ISO)"
 	python test_cantieri347.py "$(ISO)"
+	python test_gestione348.py "$(ISO)"
 	python test_galleria346.py "$(ISO)"
 	python test_tecnica.py "$(ISO)"
 	python test_montaggio.py "$(ISO)"

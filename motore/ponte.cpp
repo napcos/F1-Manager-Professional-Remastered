@@ -71,7 +71,7 @@ extern "C" int garage320(const int* tipi,int n,int* montati,int autoId,int tipo,
 extern "C" int tecnica323(const char* dati,int n,unsigned seme,int mesi,int team,int anni,
                           const int* livelli,int* limiti,float* rivali) noexcept {
  using namespace officina;
- if(!dati||(n!=552&&n!=576&&n!=672)||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
+ if(!dati||(n!=552&&n!=576&&n!=672&&n!=708)||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
  try {
   Bytes b(2128586,0);
   for(int p:{0xcc40,0xcf30,0xcfa0,0xd00c,0xf410,0xf460,0xf4b0}){
@@ -110,8 +110,10 @@ static auto componenti346(const int* bonus){
   DatiAuto autoTest;autoTest.regolazione=12;
   int delta=0,i=0;
   for(int tipo:{2,3,14,16,15,11,13,12,6}){
-   int q=bonus[i++];check(q>=-10&&q<=15,"Qualita");
-   autoTest.parti[tipo]=Elemento{1000-35*q,{60+q,50-q,60+q,2200}};
+   // Nei vecchi salvataggi il punteggio era compreso fra -10 e 15.
+   int code=bonus[i++],drag=code>=32?code/32:0,q=code-32*drag;
+   check(q>=-10&&q<=15&&drag<=20,"Qualita");
+   autoTest.parti[tipo]=Elemento{1000-35*q,{60+q,drag?std::max((60+q)/2,50-q-drag):50-q,60+q,2200}};
    delta-=35*q;
   }
   return std::make_pair(autoTest,delta);
@@ -585,7 +587,7 @@ extern "C" int galleria346(const char* data,int n,const int* bonus,int front,int
 // Due vetture possono condividere il progetto, anche con matricole diverse.
 extern "C" int ricerca346(const char* data,int n,int level,const int* ids,int* points) noexcept {
  using namespace officina;
- if(!data||(n!=576&&n!=672)||!ids||!points)return -1;
+ if(!data||(n!=576&&n!=672&&n!=708)||!ids||!points)return -1;
  try {
   Bytes exe(2128586,0);
   exe.replace(620032+0x13435,24,data+552,24);
@@ -617,7 +619,7 @@ extern "C" int ricerca346(const char* data,int n,int level,const int* ids,int* p
 extern "C" int stabilimento347(const char* data,int n,int team,const char* tables,int size,unsigned seed,const int* jobs,int count,
                                int* plots,int* active,int* quotes) noexcept {
  using namespace officina;
- if(!data||n!=94944||!tables||size!=672||team<0||team>=19||count<0||count>24||(!jobs&&count)||
+ if(!data||n!=94944||!tables||(size!=672&&size!=708)||team<0||team>=19||count<0||count>24||(!jobs&&count)||
     !plots||!active||!quotes)return 0;
  try {
   Stabilimento site(Bytes(data+n-19*1212,19*1212),team+1,0);
@@ -668,4 +670,52 @@ extern "C" int organico347(int type,int sites,int* out) noexcept {
  out[0]=std::array<int,4>{2,3,3,5}[type-1]*sites;
  out[1]=std::array<int,4>{6,8,6,12}[type-1]*sites;
  return 1;
+}
+
+// F1.EXE 936CF e 3392D. I lotti occupati comprendono i lavori in corso.
+// I cinque contatori FDF68..FDF78 raccolgono gli investimenti stagionali.
+extern "C" int gestione348(const int* counts,int investments) noexcept {
+ if(!counts||investments<0||investments>24*11000000)return -1;
+ int annual=300000+investments,total=0;
+ constexpr int rate[]={50000,100000,100000,50000,50000+5000+50000};
+ for(int i=0;i<5;++i){
+  if(counts[i]<0||counts[i]>24)return -1;
+  total+=counts[i];
+  annual+=rate[i]*counts[i];
+ }
+ return total>24?-1:annual/12;
+}
+
+// C7C2F: produttività in funzione di sedi attive e meccanici nelle cinque fasce.
+extern "C" int reparto348(const char* tables,int size,int slot,int level,int sites,const int* crew) noexcept {
+ using namespace officina;
+ if(!crew||sites<0||sites>24||slot<0||slot>9||level<1||level>5)return -1;
+ int n=0,skill=0;
+ for(int k=0;k<5;++k){
+  if(crew[k]<0||crew[k]>100000)return -1;
+  n+=crew[k];skill+=crew[k]*(k+1);
+ }
+ float ratio=float(n)/std::max(1,sites);
+ if(slot==9){
+  // 63F90, modalità manuale: correzione della resistenza per progetto.
+  float penalty=ratio<3?3-ratio:ratio>6?(ratio-6)/6:1;
+  return std::max(0,3-int(std::round(penalty)));
+ }
+ if(!tables||size!=708)return -1;
+ try {
+  float factor=ratio<2?3-ratio:ratio>6?1+(ratio-6)*.3:1-(ratio-2)*.125;
+  factor*=1-((n?float(skill)/n:0)-1)*.1;
+  Bytes b(2128586,0);
+  b.replace(0x1ee600+0xd348,36,tables+672,36);
+  // Il modello a livelli non conserva ancora i cursori del disegno.
+  return std::max(1,Disegno::preventivo(b,slot,level,factor,0,0).giorni);
+ }catch(...){return -1;}
+}
+
+// 63EB6. Il serbatoio non riceve la riduzione. Il parametro aerodinamico
+// non può scendere sotto la metà del primo asse del progetto.
+extern "C" int resistenza348(int score,int previous,int gain) noexcept {
+ if(score<0||score>15||previous<0||previous>20||gain<0||gain>3)return -1;
+ int next=previous+gain;
+ return 50-score-next>=(60+score)/2?next:previous;
 }

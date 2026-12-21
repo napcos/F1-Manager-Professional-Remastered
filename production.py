@@ -13,6 +13,10 @@ SLOTS=(1,8,0,3,4,2,5,6,7)
 def setup(a,settings=None):
     a.fitted=[[0]*9 for _ in range(3)]
     a.selection={}
+    a.design_due=(settings or {}).get('design_due',{})
+    if type(a.design_due)!=dict or any(k not in {str(i) for i in range(9)} or
+            type(v)!=str or not date(1997,1,1)<=date.fromisoformat(v)<=date.max
+            for k,v in a.design_due.items()):raise ValueError('Consegna progetto')
     a.material=3
     a.resources=0
     a.specs=[None]*len(a.orders)
@@ -75,6 +79,8 @@ def fit(a,i,uid):
 def snapshot(a):
     state=dict(material=a.material,resources=a.resources,specs=a.specs,designs=a.designs)
     state.update(setups=a.setups,seed=a.seed,dimensions=a.dimensions,lots=a.lots,fitted=a.fitted)
+    if a.design_due:state['design_due']=a.design_due
+    if a.drag:state['drag']=a.drag
     if a.research:state['research']=a.research
     if a.scrapped:state['scrapped']=sorted(a.scrapped)
     if a.usage:state['usage']=a.usage
@@ -150,7 +156,26 @@ def restore(a,rows):
         if last.year!=start.year:raise ValueError('Consegna fuori stagione')
         a.orders.append(row)
 
+def pending(a,i):
+    due=a.design_due.get(str(i))
+    if due and date.fromisoformat(due)>a.season.today:return date.fromisoformat(due)
+
+def design_days(a,i):
+    head=a.engineers.heads[0]
+    if head is None:return 0
+    return native.department_work(a.tables,SLOTS[i],a.engineers.people[head].rating,
+                                  a.facilities[0],[r[0] for r in a.crew[:5]])
+
+def begin_design(a,i,design):
+    days=design_days(a,i)
+    if pending(a,i) or not days or days>(date.max-a.season.today).days:return False
+    a.designs[i]=design
+    a.design_due[str(i)]=(a.season.today+timedelta(days=days)).isoformat()
+    return True
+
 def reason(a):
+    due=pending(a,a.part)
+    if due:return f'Disegno fino al {due:%d/%m}'
     n=a.production[a.part]
     price,days,_=quote(a)
     if active(a):return 'Linea occupata'

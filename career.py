@@ -567,9 +567,8 @@ class Career(Offices):
                 if source:
                     own,rev,grade=source[3]
                     if self.designs[self.part][1]>rev:return
-                    self.designs[self.part]=[own,rev+1,grade]
-                    self.store()
-        elif cmd=='base_design':
+                    if production.begin_design(self,self.part,[own,rev+1,grade]):self.store()
+        elif cmd=='base_design' and not production.pending(self,self.part):
             self.designs[self.part]=[True,0,1]
             self.store()
         elif cmd=='quantity':

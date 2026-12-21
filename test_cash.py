@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as t:
     click('cash_back')
     click('office')
     click('tick',2)
-    assert a.cash.rows==[[2083333,2124999,1341124,357498,13259712]],a.cash.rows
+    assert a.cash.rows==[[2083333,2124999,1341124,357498,13162629]],a.cash.rows
     a.refresh()
     a.start(0)
     assert len(a.cash.rows)==1
@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as t:
         if a.season.today in a.season.dates:a.mail.advance(a,3)
         else:a.mail.advance(a,0,direct=True)
     assert len(a.cash.rows)==12 and sum(r[0] for r in a.cash.rows)==25000000
-    assert a.cash.balance==40000000-12*(2124999+1341124+357498)
+    assert a.cash.balance==40000000-12*(2124999+1341124+357498+97083)
     old=json.loads(a.path.read_text())
     old.pop('cash')
     a.path.write_text(json.dumps(old))

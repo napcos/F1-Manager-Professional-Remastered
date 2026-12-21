@@ -1,6 +1,6 @@
 """Simulazione libera e collaudo dei progetti in pista."""
 import native
-from production import warehouse,latest
+from production import warehouse,latest,begin_design
 import tecnica,sinistri
 
 BASE=(30,30,9,2,100,0)
@@ -21,7 +21,10 @@ def restore(a,settings):
     wind_action(a,'wind_reset',0)
     a.test_note=''
     a.research=settings.get('research',{})
+    a.drag=settings.get('drag',{})
     valid={project(a,j) for j in range(len(a.orders))}
+    if type(a.drag)!=dict or any(k not in valid or type(v)!=int or not 1<=v<=20 for k,v in a.drag.items()):
+        raise ValueError('Correzione aerodinamica non valida')
     if type(a.research)!=dict or any(k not in valid or type(row)!=list or len(row)!=2 or
         any(type(n)!=int for n in row) or not 0<=row[1]<=row[0]<=160 for k,row in a.research.items()):
         raise ValueError('Esperienza progetto non valida')
@@ -50,8 +53,8 @@ def upgrade(a,i):
     k,points,used,result=development(a,i)
     if not result:return
     own,rev,_=a.specs[latest(a,i).lotto][3]
+    if not begin_design(a,i,[own,rev+1,result[1]]):return
     a.research[k]=[points,result[0]]
-    a.designs[i]=[own,rev+1,result[1]]
     a.store()
 
 def pilots(a):
@@ -96,6 +99,8 @@ def parts(a,car=None):
             if spec:
                 material,_,quality,(_,rev,_)=spec
                 score=min(15,2*quality+min(4,rev)+material-3)
+                # I cinque bit bassi conservano il punteggio storico nei dati GP.
+                score+=32*a.drag.get(project(a,unit.lotto),0)
         values.append(score)
     return values
 
@@ -203,11 +208,28 @@ def wind_session(a):
     if not projects:return 'Monta un componente prodotto dalla scuderia.'
     rows=[a.research.get(k,[0,0]) for k in projects]
     gain,values=native.wind_research(a.tables,level,ids,[r[0] for r in rows])
-    if not gain:return 'Esperienza massima raggiunta per i progetti montati.'
+    correction=wind_gain(a)
+    scores=parts(a)
+    changed=0
+    for i,uid in enumerate(a.fitted[a.test_car][:8]):
+        if not uid:continue
+        k=eligible(a,units[uid-1].lotto)
+        if not k:continue
+        previous=a.drag.get(k,0)
+        value=native.drag_reduction(scores[i]%32,previous,correction)
+        if value>previous:
+            a.drag[k]=value
+            changed+=1
+    if not gain and not changed:return 'Nessun altro miglioramento disponibile.'
     a.research.update((k,[v,r[1]]) for k,v,r in zip(projects,values,rows))
     day=s.today
     a.mail.advance(a,1)
-    return f'{day:%d.%m.%Y}   •   +{gain} punti complessivi sui progetti montati'
+    return f'{day:%d.%m.%Y}   •   +{gain} punti   •   Resistenza ridotta su {changed} progetti'
+
+def wind_gain(a):
+    level=engineer(a,2)
+    if not level:return 0
+    return native.department_work(a.tables,9,level,a.facilities[2],[r[0] for r in a.crew[10:15]])
 
 def wind_action(a,cmd,n):
     if cmd=='wind_day':
@@ -255,5 +277,5 @@ def wind_draw(a,text,btn,gold,panel):
     btn(511,487,190,49,'Ripristina','wind_reset')
     btn(712,487,258,49,'Applica ali','wind_apply')
     btn(983,487,353,49,'Prova in galleria • 1 giorno','wind_day')
-    text(516,569,f'Tecnico  {engineer(a,2)}/5    •    La prova accredita esperienza ai pezzi delle due vetture.',18,width=804)
+    text(516,569,f'Tecnico {engineer(a,2)}/5   •   Esperienza per entrambe le auto   •   Correzione sulla vettura {a.test_car+1}   −{wind_gain(a)}',18,width=804)
     text(516,613,a.wind_note or 'Applica le ali per usare questi angoli nelle prove in pista e nel GP.',19,gold,width=800)

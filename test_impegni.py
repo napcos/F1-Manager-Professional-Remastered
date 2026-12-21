@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as tmp:
     wages,slots,vals=a.cash.commitments(a)
     assert slots==[(first,2),(new,1)] and vals[3:]==(s+n,s*2+n,s,n)
     assert vals[0]==annual-annual//12 and vals[1]==11*sum(wages)
-    assert before==a.cash.balance and vals[2]==before+vals[0]-vals[1]
+    assert before==a.cash.balance and vals[2]==before+vals[0]-vals[1]-11*97083
     a.action('ledger',0)
     a.action('monthly',0)
     a.render(1280,720)

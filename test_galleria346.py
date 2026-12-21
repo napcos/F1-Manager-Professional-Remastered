@@ -53,6 +53,8 @@ with tempfile.TemporaryDirectory() as tmp:
     click('wind_day')
     assert a.season.today==day and not a.research
     a.engineers.heads[2]=who
+    initial=prove.parts(a)
+    drag=prove.wind_gain(a)
     click('wind_day')
     k=prove.project(a,0)
     assert a.research=={k:[3,0]} and a.season.today==day+timedelta(days=1)
@@ -60,6 +62,17 @@ with tempfile.TemporaryDirectory() as tmp:
     a.start(0)
     assert a.research[k]==[3,0] and a.setups['0'][:2]==[35,25]
     w=weekend.prepare(a,0)
+    assert drag>0 and a.drag[k]==drag
+    assert w['rows'][0][8]==initial[0]+32*drag
+    # La media ponderata della vettura viene arrotondata dopo ogni sessione.
+    a.action("factory",0)
+    click("department",3)
+    click("wind_day")
+    click("wind_day")
+    assert a.drag[k]==3*drag
+    after=native.tunnel(a.lap_data,prove.parts(a),35,25)
+    before=native.tunnel(a.lap_data,initial,35,25)
+    assert after[1]<before[1] and after[0]==before[0]
     assert w['rows'][0][2:4]==[35,25]
     ids=[1]+[0]*8
     for level,gain in enumerate([0,2,2,4,3,6]):

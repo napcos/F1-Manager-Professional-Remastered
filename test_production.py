@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as t:
     a.refresh()
     a.start(0)
     assert stock(a)[7]==3 and not active(a)
-    assert a.cash.balance==13887000-2124999-1341124-357498
+    assert a.cash.balance==13887000-2124999-1341124-357498-97083
     left,right=accounts(a)
     assert sum(x[2] for x in left)==sum(x[2] for x in right)
     factory()

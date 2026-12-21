@@ -17,6 +17,8 @@ class Cash:
         self.orders=a.orders
         self.builds=a.builds
         self.quotes=a.build_quotes
+        self.original=[sum(k==kind for k,_ in a.plots)-sum(t==kind for _,_,t in a.builds)
+                       for kind in range(1,6)]
         self.prizes=(state or {}).get('prizes',{})
         for k,r in self.prizes.items():
             if (k not in a.weekends or len(a.weekends[k]['sessions'])!=3 or len(r)!=4
@@ -40,11 +42,16 @@ class Cash:
         self.sponsor=None
         self.agreed=0
         self.first=next_month(a.season.today)
+        # I mesi già chiusi con la 0.3.47 rimangono invariati.
+        self.overhead_from=(state or {}).get('overhead_from',self.first)
+        if type(self.overhead_from)!=int or not 1<=self.overhead_from<=self.first:
+            raise ValueError('Decorrenza gestione')
         if state is None:return
         first=state['first']
         rows=state['rows']
         if not (type(first)==int and 1<=first<=self.first and len(rows)==self.first-first):
             raise ValueError('Periodo contabile non valido')
+        if self.overhead_from<first:raise ValueError('Gestione prima della carriera')
         self.first=first
         if state['sponsor'] is not None:
             i,m=state['sponsor']
@@ -57,9 +64,23 @@ class Cash:
         for m,row in enumerate(rows,first):
             if (not isinstance(row,list) or len(row)!=5 or
                 not all(type(v)==int and abs(v)<10**12 for v in row) or min(row[:4])<0 or
-                row!=native.close_month(self.annual(a,m),m,*row[1:4],self.gross)):
+                row!=native.close_month(self.annual(a,m),m,*row[1:4],self.gross-self.management(m))):
                 raise ValueError('Saldo mensile non valido')
             self.rows.append(row)
+
+    def management(self,m):
+        if m<self.overhead_from:return 0
+        cutoff=end(m,self.year).isoformat()
+        counts=self.original.copy()
+        investment=0
+        for stamp,slot,kind in self.builds:
+            if stamp>=cutoff:continue
+            counts[kind-1]+=1
+            if stamp[:4]==str(self.year):investment+=self.quotes[slot-1][kind-1][0]
+        return native.overhead(counts,investment)
+
+    def running_cost(self):
+        return sum(self.management(m) for m in range(self.first,self.first+len(self.rows)))
 
     @property
     def construction(self):
@@ -101,6 +122,7 @@ class Cash:
 
     def snapshot(self):
         state=dict(first=self.first,rows=self.rows,sponsor=self.sponsor)
+        if self.rows:state["overhead_from"]=self.overhead_from
         if self.staff_prizes:state['staff_prizes']=self.staff_prizes
         if self.prizes:state['prizes']=self.prizes
         if self.dismissals:state["dismissals"]=self.dismissals
@@ -136,13 +158,14 @@ class Cash:
             terms.extend((deal[4] if deal else a.eco.drivers[who].annual,rate,years))
             slots.append((who,years))
         values=list(native.contract_summary([m,self.annual(a,m),self.balance,*wages,*terms]))
+        values[2]-=sum(self.management(j) for j in range(m,13))
         values[3]+=a.driver_totals[1]
         values[4]+=a.driver_totals[2]
         return wages,slots,tuple(values)
 
     def estimate(self,a,m,annual=None):
         return native.close_month(self.annual(a,m) if annual is None else annual,m,
-                                  *self.payments(a),self.gross)
+                                  *self.payments(a),self.gross-self.management(m))
 
     def settle(self,a):
         for m in range(self.first+len(self.rows),next_month(a.season.today)):
@@ -160,7 +183,7 @@ class Cash:
             return ['Periodo precedente alla gestione di cassa.','Nessun movimento retroattivo.']
         inc,pil,mech,eng,saldo=self.net_row(m)
         return ['Sponsor   +'+money(inc),'Piloti   −'+money(pil),
-                'Meccanici e ingegneri   −'+money(mech+eng),'Saldo   '+money(saldo)]
+                'Meccanici e ingegneri   −'+money(mech+eng),'Gestione   −'+money(self.management(m)),'Saldo   '+money(saldo)]
 
 def draw(a,btn,txt,d,rect,out):
     f=a.finance
@@ -181,7 +204,7 @@ def draw(a,btn,txt,d,rect,out):
             y=271+j*43
             txt(754,y,label,21)
             txt(1340,y,money(value),22,gold if j==2 else 'white',275,'rm')
-        txt(95,403,'La stima parte dalla cassa attuale e include solo le rate sponsor e gli stipendi residui.',18,width=1220)
+        txt(95,403,'La cassa prevista include anche la gestione delle strutture fino a dicembre   −'+money(sum(c.management(j) for j in range(m,13))),18,width=1220)
         d.rectangle(rect(95,431,1245,2),fill='#77746b')
         txt(95,470,f'{a.season.today.year+1}   /   CONTRATTI PILOTI FIRMATI',23,gold)
         for j,(who,years) in enumerate(slots):
@@ -217,25 +240,27 @@ def draw(a,btn,txt,d,rect,out):
     txt(90,224,'CASSA   /   '+a.season.today.strftime('%d.%m.%Y'),22,gold)
     txt(474,224,money(c.balance),29,gold if c.balance>=0 else '#ff8573')
     txt(1340,224,'Sponsor   •   '+(f.sponsors[c.sponsor[0]][0] if c.sponsor else 'Nessun contratto'),20,width=470,anchor='rm')
-    xs=[377,550,725,910,1095,1340]
+    xs=[359,508,658,810,962,1111,1340]
     txt(90,284,'Mese',18,gold)
-    for x,label in zip(xs,['Sponsor','Premi GP','Piloti','Meccanici','Ingegneri','Saldo']):
+    for x,label in zip(xs,['Sponsor','Premi GP','Piloti','Meccanici','Ingegneri','Gestione','Saldo']):
         txt(x,284,label,18,gold,180,'rm')
     for j in range(len(c.rows)):
         row=c.net_row(c.first+j)
+        row.insert(-1,c.management(c.first+j))
         row.insert(1,sum(v for month,v,_,_ in c.prizes.values() if month==c.first+j))
         y=321+j*28
         if j%2==0:d.rectangle(rect(82,y-13,1270,26),fill='#21202c')
         txt(90,y,MONTHS[c.first+j-1],17)
         for k,(x,v) in enumerate(zip(xs,row)):
-            txt(x,y,('−' if k in (2,3,4) else '')+money(v),17,gold if k==5 else 'white',220 if k==5 else 160,'rm')
+            txt(x,y,('−' if k in (2,3,4,5) else '')+money(v),17,gold if k==6 else 'white',215 if k==6 else 143,'rm')
     if not c.rows:txt(90,350,'Nessuna chiusura registrata. Gli stipendi vengono pagati a fine mese.',20)
     if m<=12:
         row=c.estimate(a,m)
         row[-1]+=c.sport()-c.spent
+        row.insert(-1,c.management(m))
         c.add_bonuses(row,m)
         row.insert(1,sum(v for month,v,_,_ in c.prizes.values() if month==m))
         txt(90,692,'Stima '+end(m,a.season.today.year).strftime('%d/%m'),18,gold)
         for k,(x,v) in enumerate(zip(xs,row)):
-            txt(x,692,('−' if k in (2,3,4) else '')+money(v),17,gold,220 if k==5 else 160,'rm')
+            txt(x,692,('−' if k in (2,3,4,5) else '')+money(v),17,gold,215 if k==6 else 143,'rm')
     else:txt(90,692,'Stagione conclusa',20,gold)

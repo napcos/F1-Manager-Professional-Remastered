@@ -84,10 +84,17 @@ def draw(skin,a,W,H):
         text(712,171,PARTS[a.part].upper(),26,gold,'mm')
         picture(skin.car,485,214,454,194)
         text(712,451,design_label(a.designs[a.part])+'  •  Livello '+str(a.designs[a.part][2]),21,gold,'mm')
-        btn(484,488,196,54,'Base','base_design')
-        if source_spec(a,a.part):
-            btn(688,488,252,54,'Crea revisione','revision')
-        else:text(813,514,'Serve un pezzo prodotto',16,'white','mm')
+        due=production.pending(a,a.part)
+        days=production.design_days(a,a.part)
+        if due:
+            text(712,515,f'In progettazione fino al {due:%d.%m.%Y}',21,gold,'mm')
+        else:
+            btn(484,488,196,54,'Base','base_design')
+            source=source_spec(a,a.part)
+            if not source:text(813,514,'Serve un pezzo prodotto',16,'white','mm')
+            elif not days:text(813,514,'Assegna un progettista',16,'white','mm')
+            elif a.designs[a.part][1]>source[3][1]:text(813,514,'Revisione pronta',16,gold,'mm')
+            else:btn(688,488,252,54,f'Revisione • {days} gg','revision')
         btn(509,570,406,56,'Pianifica produzione','department',1)
         text(1000,167,'REPARTO',25,gold)
         people(1 if k==1 else 0,1000,230)
@@ -96,10 +103,11 @@ def draw(skin,a,W,H):
         cost=prove.native.design_cost(prove.engineer(a,0))
         text(1000,497,'ESPERIENZA PROGETTO',17,gold)
         text(1000,537,f'{points}/160  •  Disponibili {points-used}' if key else 'Nessun progetto conforme',21)
-        if upgrade:btn(1000,568,344,54,f'Evolvi al livello {upgrade[1]} • {upgrade[0]-used} pt','develop')
+        if upgrade and not due:btn(1000,568,344,54,f'Livello {upgrade[1]} • {upgrade[0]-used} pt • {days} gg','develop')
         elif key:
             reason=f'Servono {cost} punti disponibili' if cost else 'Assegna un progettista'
-            if a.designs[a.part][1]>source_spec(a,a.part)[3][1]:reason='Nuova revisione da produrre'
+            if due:reason='Disegno in corso'
+            elif a.designs[a.part][1]>source_spec(a,a.part)[3][1]:reason='Nuova revisione da produrre'
             elif source_spec(a,a.part)[3][2]==5:reason='Livello massimo'
             elif cost and points-used>=cost:reason='Verifica le misure del progetto'
             text(1000,594,reason,18,gold,width=346)
