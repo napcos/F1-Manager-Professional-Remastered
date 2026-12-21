@@ -9,9 +9,7 @@ AIR=(0,1,2,6,15)
 # Centri delle aree sulla vista dall'alto della vettura nel PCX 90.
 AREAS=((405,366),(205,320),(374,352),(307,360),(273,325),(336,344),(342,378),(241,362),(256,343))
 def capacity(a):
-    t=len(a.lap_data)-19*1212+a.team*1212
-    def field(p):return struct.unpack_from('<I',a.lap_data,t+p)[0]
-    return a.volumes[0]*sum(field(352+20*j)==5 and field(348+20*j)==0 for j in range(1,25))
+    return a.volumes[0]*a.facilities[4]
 
 def volume(a):
     c=a.cargo

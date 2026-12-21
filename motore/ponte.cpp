@@ -71,7 +71,7 @@ extern "C" int garage320(const int* tipi,int n,int* montati,int autoId,int tipo,
 extern "C" int tecnica323(const char* dati,int n,unsigned seme,int mesi,int team,int anni,
                           const int* livelli,int* limiti,float* rivali) noexcept {
  using namespace officina;
- if(!dati||(n!=552&&n!=576)||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
+ if(!dati||(n!=552&&n!=576&&n!=672)||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
  try {
   Bytes b(2128586,0);
   for(int p:{0xcc40,0xcf30,0xcfa0,0xd00c,0xf410,0xf460,0xf4b0}){
@@ -585,7 +585,7 @@ extern "C" int galleria346(const char* data,int n,const int* bonus,int front,int
 // Due vetture possono condividere il progetto, anche con matricole diverse.
 extern "C" int ricerca346(const char* data,int n,int level,const int* ids,int* points) noexcept {
  using namespace officina;
- if(!data||n!=576||!ids||!points)return -1;
+ if(!data||(n!=576&&n!=672)||!ids||!points)return -1;
  try {
   Bytes exe(2128586,0);
   exe.replace(620032+0x13435,24,data+552,24);
@@ -611,4 +611,61 @@ extern "C" int ricerca346(const char* data,int n,int level,const int* ids,int* p
   }
   return gain;
  }catch(...){return -1;}
+}
+
+// Ricostruzione dalla sede sul CD e dalle conferme datate. Nessun addebito al caricamento.
+extern "C" int stabilimento347(const char* data,int n,int team,const char* tables,int size,unsigned seed,const int* jobs,int count,
+                               int* plots,int* active,int* quotes) noexcept {
+ using namespace officina;
+ if(!data||n!=94944||!tables||size!=672||team<0||team>=19||count<0||count>24||(!jobs&&count)||
+    !plots||!active||!quotes)return 0;
+ try {
+  Stabilimento site(Bytes(data+n-19*1212,19*1212),team+1,0);
+  // 4BA98: i record della squadra e i lotti fisici hanno indici distinti.
+  auto initial=site.lotti;
+  site.lotti={};
+  Sequenza rng{seed};
+  for(auto l:initial)if(l.tipo){
+   int plot;
+   do{plot=rng.estrai(0,23);}while(site.lotti[plot].tipo);
+   site.lotti[plot]=l;
+  }
+  Scuderia ledger{};
+  const Bytes terrain(tables+576,96);
+  auto extra=[&](int slot){
+   check(slot>=1&&slot<=24,"Lotto");
+   return int(le(terrain,4*(slot-1)));
+  };
+  // E7437 controlla le sedi già operative. E638D calcola le ore alla consegna.
+  constexpr int limits[]={4,4,4,4,5};
+  for(int slot=1;slot<=24;++slot)for(int type=1;type<=5;++type){
+   Cantieri preview;
+   preview.conferma(ledger,slot,type,extra(slot));
+   *quotes++=int(preview.spese[type-1]);
+   *quotes++=(preview.lotti[slot-1].ore+23)/24;
+  }
+  int last=0;
+  for(int i=0;i<count;++i){
+   int age=jobs[3*i],slot=jobs[3*i+1],type=jobs[3*i+2];
+   if(age<0||(i&&age>last))return 0;
+   // Dopo 320 giorni sono conclusi anche i lavori più lunghi.
+   if(i)site.avanza(24*std::min(last-age,320));
+   if(type<1||type>5||site.attivi(type)>=limits[type-1])return 0;
+   site.conferma(ledger,slot,type,extra(slot));
+   last=age;
+  }
+  site.avanza(24*std::min(last,320));
+  for(auto l:site.lotti){*plots++=l.tipo;*plots++=(l.ore+23)/24;}
+  for(int i=1;i<=5;++i)*active++=site.attivi(i);
+  for(int limit:limits)*active++=limit;
+  return 1;
+ }catch(...){return 0;}
+}
+
+// C7C88–C7ECE. Fascia di organico per le sedi operative più quella proposta.
+extern "C" int organico347(int type,int sites,int* out) noexcept {
+ if(!out||type<1||type>4||sites<1||sites>24)return 0;
+ out[0]=std::array<int,4>{2,3,3,5}[type-1]*sites;
+ out[1]=std::array<int,4>{6,8,6,12}[type-1]*sites;
+ return 1;
 }

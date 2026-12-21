@@ -37,7 +37,7 @@ def draw(skin,a,W,H):
         out.paste(img,((l+r-img.width)//2,(t+b-img.height)//2),img if img.mode=='RGBA' else None)
     k=a.department
     panel(43,30,1354,68)
-    text(68,64,'REGOLAMENTO E RIVALI' if k==5 else 'ASSETTO E PROVE' if k==6 else TABS[k].upper(),36,gold)
+    text(68,64,'REGOLAMENTO E RIVALI' if k==5 else 'ASSETTO E PROVE' if k==6 else 'STRUTTURE E CANTIERI' if k==7 else TABS[k].upper(),36,gold)
     text(1056,64,a.teams[a.team].upper(),26,'white','rm',454)
     btn(1080,39,288,50,'Torna in ufficio','office')
     panel(43,106,1354,586)
@@ -50,7 +50,10 @@ def draw(skin,a,W,H):
         text(x,y+128,str(count),26)
         text(x,y+184,'PERSONALE AL MESE',16,gold)
         text(x,y+220,money(cost//12+pay//12),26)
-    if k==6:
+    if k==7:
+        import cantieri
+        cantieri.draw(a,text,btn,gold,panel)
+    elif k==6:
         import prove
         prove.draw(a,text,btn,gold,panel)
     elif k==5:
@@ -63,6 +66,7 @@ def draw(skin,a,W,H):
         text(px,177,'PRODUZIONE' if not k else 'AERODINAMICA',26,gold)
         people(1 if not k else 2,px,237)
         if not k:
+            btn(87,510,462,53,'Strutture e cantieri','department',7)
             btn(87,579,462,53,'Regolamento e rivali','department',5)
             text(px,533,'Pezzi pianificati',20)
             text(1338,533,str(sum(a.production)),25,gold,'rm')

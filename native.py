@@ -325,3 +325,18 @@ def wind_research(data,level,ids,points):
     gain=_wind_research(data,len(data),level,(I*18)(*ids),buf)
     if gain<0:raise ValueError('Dati della galleria non validi')
     return gain,buf[:len(points)]
+
+_site=bind('stabilimento347',I,S,I,I,S,I,c.c_uint32,P,I,P,P,P)
+def facilities(data,team,tables,seed,jobs):
+    if len(jobs)>24:raise ValueError('Troppi cantieri')
+    plots,active,quotes=(I*48)(),(I*10)(),(I*240)()
+    rows=(I*(3*len(jobs)))(*(v for row in jobs for v in row))
+    if not _site(data,len(data),team,tables,len(tables),seed,rows,len(jobs),plots,active,quotes):
+        raise ValueError('Lotti o date di costruzione incoerenti')
+    return list(zip(plots[::2],plots[1::2])),active[:5],active[5:],[list(zip(quotes[i:i+10:2],quotes[i+1:i+10:2])) for i in range(0,240,10)]
+
+_staff_range=bind('organico347',I,I,I,P)
+def staff_range(kind,count):
+    out=(I*2)()
+    if not _staff_range(kind,count,out):raise ValueError('Reparto non valido')
+    return out[:]

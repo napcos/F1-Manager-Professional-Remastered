@@ -4,7 +4,7 @@ namespace officina {
 struct Stabilimento: Cantieri {
  int squadra,ora;
  explicit Stabilimento(const Bytes& dati,int id,int h):squadra(id),ora(h){
-  check(id>=1&&id<=12&&h>=0&&h<24&&dati.size()==19*1212,"Dati stabilimento");
+  check(id>=1&&id<=19&&h>=0&&h<24&&dati.size()==19*1212,"Dati stabilimento");
   for(int j=1;j<=24;j++){
    int p=(id-1)*1212+348+20*j;
    int tipo=le(dati,p+4),res=le(dati,p);

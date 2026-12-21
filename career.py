@@ -1,6 +1,6 @@
 """Carriere locali, stagione 1997."""
 import weekend,partenza,treni
-import native,cash,balance,production,tecnica,prove
+import native,cantieri,cash,balance,production,tecnica,prove
 from assets import read_data
 import argparse,copy,os,subprocess,tempfile,time
 from pathlib import Path
@@ -86,6 +86,7 @@ class Career(Offices):
     def snapshot(self):
         state={'cash':self.cash.snapshot(),'staff_changes':self.engineers.changes,'market':self.market.history,'renewals':self.contracts.signed,'version':VERSION,'team':self.team,'pair':self.pair,'production':self.production,'forecast':self.forecast,'date':self.season.today.isoformat(),'read_mail':sorted(self.mail.read)}
         state["manufacturing"]=production.snapshot(self)
+        if self.builds:state['builds']=self.builds
         if self.debuts:state["debuts"]=self.debuts
         if self.morale!=self.finance.department_data[self.team][1:]:state['morale']=self.morale
         if self.driver_wait:state['driver_wait']=self.driver_wait
@@ -143,6 +144,7 @@ class Career(Offices):
             directory=Path(tempfile.mkdtemp(dir=self.folder,prefix='1997-'))
             self.path=directory/'carriera.json'
             self.pair=self.pairs[self.team].copy()
+            cantieri.restore(self,[])
             self.cash=cash.Cash(self)
             meccanici.restore(self,None)
             self.engineers.reset(self)
@@ -164,6 +166,7 @@ class Career(Offices):
             production.setup(self,data.get('manufacturing'))
             tecnica.restore(self,data.get('manufacturing') or {})
             prove.restore(self,data.get('manufacturing') or {})
+            cantieri.restore(self,data.get("builds",[]))
             partenza.restore(self,data.get("cargo"))
             ricambio.restore(self,data)
             risultati.restore(self,data)
@@ -528,12 +531,15 @@ class Career(Offices):
             self.department=0
         elif cmd=='department':
             self.department=n
+            if n==7:self.site_confirm=False;self.site_note=''
             if n==3:prove.wind_action(self,'wind_reset',0)
             if n==6:self.test_result=None;self.test_note=''
         elif self.screen=='factory' and self.department==3 and cmd.startswith('wind_'):
             prove.wind_action(self,cmd,n)
         elif self.screen=='factory' and self.department==6 and cmd.startswith('test_'):
             prove.action(self,cmd,n)
+        elif self.screen=='factory' and self.department==7 and cmd.startswith('site_'):
+            cantieri.action(self,cmd,n)
         elif cmd=='part':self.part=n
         elif cmd=='vehicle':self.vehicle=n
         elif cmd in ('measure','adapt') and self.screen=='factory' and self.department==5:

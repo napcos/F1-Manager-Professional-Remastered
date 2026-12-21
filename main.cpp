@@ -29,6 +29,7 @@ int main(int argc,char** argv)try{
   for(auto p:{0xcc40,0xcf30,0xcfa0,0xd00c,0xf410,0xf460,0xf4b0})
    cout.write(b.data()+0x1ee600+p,p==0xcf30?112:p==0xcc40?68:p>=0xf410?52:108);
   cout.write(b.data()+620032+0x13435,24);
+  cout.write(b.data()+0x1ee600+0xfe58+4,24*4);
   return 0;
  }
  if(argc==3&&string(argv[2])=="--calendar"){

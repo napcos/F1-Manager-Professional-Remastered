@@ -16,8 +16,8 @@ def accounts(a):
     sponsor=a.finance.sponsors[c.sponsor[0]][0] if c.sponsor else 'Sponsor'
     left=[(101,'Banca',c.initial,None),(121,'Merchandising',0,None),(143,'Premi',sum(r[1] for r in c.prizes.values()),6),
           (164,sponsor,inc,0),(325,'Altri sponsor',0,None),(347,'Deficit',max(0,-c.balance),4)]
-    right=[(101,'Banca',0,None),(121,'Merchandising',0,None),(141,'Costruzioni',0,None),
-           (152,'Gestione',sum(v for _,v in c.fees),None),(183,'Modulo vettura',0,None),(194,'Parti vettura',c.spent-sum(v for _,v in c.fees+c.dismissals),5),
+    right=[(101,'Banca',0,None),(121,'Merchandising',0,None),(141,'Costruzioni',sum(v for _,v in c.construction),7),
+           (152,'Gestione',sum(v for _,v in c.fees),None),(183,'Modulo vettura',0,None),(194,'Parti vettura',c.spent-sum(v for _,v in c.fees+c.dismissals+c.construction),5),
            (205,'Materiali',0,None),(216,'Trasporto',0,None),(227,'Gomme',0,None),
            (238,'Carburante',0,None),(249,'Motori',0,None),(265,'Piloti',pil,1),
            (276,'Ingegneri',eng,3),(287,'Meccanici',mech,2),(305,'Tasse d’ingresso',0,None),
@@ -78,6 +78,12 @@ def draw(a,W,H):
                         if earned:
                             text(51,223+12*(m-1),MONTHS[m-1][:3],8.8)
                             text(191,223+12*(m-1),amount(earned),9,'rm',106)
+                elif field==7:
+                    for m in range(1,13):
+                        paid=sum(cost for stamp,cost in c.construction if int(stamp[5:7])==m)
+                        if paid:
+                            text(51,223+12*(m-1),MONTHS[m-1][:3],8.8)
+                            text(191,223+12*(m-1),amount(paid),9,'rm',106)
                 elif field==5:
                     for m in range(1,13):
                         paid=sum(n*price for stamp,_,n,price,_ in a.orders if stamp[:4]==str(a.season.today.year) and int(stamp[5:7])==m)

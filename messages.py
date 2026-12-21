@@ -78,6 +78,8 @@ class Mail:
         if not s.advance(n,target,deadlines):return
         if pending:self.read.add(pending.key)
         if a.cargo and a.cargo['gp']!=s.upcoming():a.cargo=None
+        import cantieri
+        if a.builds:cantieri.sync(a)
         a.cash.settle(a)
         a.engineers.update(a)
         import mercato_tecnici

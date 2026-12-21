@@ -15,6 +15,8 @@ class Cash:
     def __init__(self,a,state=None):
         self.year=a.season.today.year
         self.orders=a.orders
+        self.builds=a.builds
+        self.quotes=a.build_quotes
         self.prizes=(state or {}).get('prizes',{})
         for k,r in self.prizes.items():
             if (k not in a.weekends or len(a.weekends[k]['sessions'])!=3 or len(r)!=4
@@ -60,8 +62,12 @@ class Cash:
             self.rows.append(row)
 
     @property
+    def construction(self):
+        return [(stamp,self.quotes[slot-1][kind-1][0]) for stamp,slot,kind in self.builds if stamp[:4]==str(self.year)]
+
+    @property
     def spent(self):
-        return sum(cost for _,cost in self.fees+self.repairs+self.dismissals)+sum(n*cost for stamp,_,n,cost,_ in self.orders if stamp[:4]==str(self.year))
+        return sum(cost for _,cost in self.fees+self.repairs+self.dismissals+self.construction)+sum(n*cost for stamp,_,n,cost,_ in self.orders if stamp[:4]==str(self.year))
 
     def staff_cost(self,month=None):
         rows=[r for k,r in self.staff_prizes.items() if month is None or self.prizes[k][0]==month]
@@ -84,7 +90,7 @@ class Cash:
     def net_row(self,m):
         row=self.rows[m-self.first].copy()
         row[-1]-=sum(n*price for stamp,_,n,price,_ in self.orders if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
-        row[-1]-=sum(cost for stamp,cost in self.fees+self.repairs+self.dismissals if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
+        row[-1]-=sum(cost for stamp,cost in self.fees+self.repairs+self.dismissals+self.construction if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
         row[-1]+=self.sport(m)
         self.add_bonuses(row,m)
         return row
