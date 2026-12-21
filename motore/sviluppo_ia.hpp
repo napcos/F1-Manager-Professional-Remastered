@@ -21,9 +21,19 @@ struct SviluppoIA {
   }
   return totale/200;
  }
- static int ciclo(TecnicaIA& t,Reparto& r,int minimo,int massimo,Sequenza& s){
+ // Punti di lavoro, separati dalla cassa. La quota non ripartita è
+ // consumata dal ciclo anche se non basta per un intervento ulteriore.
+ struct Registro {
+  int inizio=0,ricarica=0,quota=0,massa=0,carico=0,rischio=0,resistenza=0,avanzo=0;
+ };
+ static int ciclo(TecnicaIA& t,Reparto& r,int minimo,int massimo,Sequenza& s,Registro* registro=nullptr){
   check(r.massa>=minimo&&minimo>0,"Massa iniziale sotto il minimo");
+  int prima=t.residuo;
   int quota=t.consuma(r.livello,s),resto=quota;
+  Registro locale;
+  auto& log=registro?*registro:locale;
+  log.quota+=quota;
+  log.ricarica+=t.residuo-prima+quota;
   auto fattore=[](int k){return float(k*.00625)*(1.f/3);};
   for(int passi=0;resto>=3;passi++){
    check(passi<1024,"Ciclo senza avanzamento");
@@ -31,17 +41,18 @@ struct SviluppoIA {
    if(4*k<=resto){
     auto massa=[&]{return int((long double)r.massa*(1-fattore(k)));};
     while(k&&massa()<minimo)--k;
-    r.massa=massa();resto-=4*k;
+    r.massa=massa();resto-=4*k;log.massa+=4*k;
    }
    k=s.estrai(1,2);
-   if(3*k<=resto){t.carico=std::min(float(massimo),t.carico*(1+fattore(k)));resto-=3*k;}
+   if(3*k<=resto){t.carico=std::min(float(massimo),t.carico*(1+fattore(k)));resto-=3*k;log.carico+=3*k;}
    k=s.estrai(0,2);
-   if(3*k<=resto){t.rischio*=1+fattore(k);resto-=3*k;}
+   if(3*k<=resto){t.rischio*=1+fattore(k);resto-=3*k;log.rischio+=3*k;}
    k=s.estrai(1,2);
-   if(5*k<=resto){t.resistenza*=1-fattore(k);resto-=5*k;}
+   if(5*k<=resto){t.resistenza*=1-fattore(k);resto-=5*k;log.resistenza+=5*k;}
    float delta=float(double((r.livello+6)*(1.f/12))*.625)*(1.f/3);
    if(t.resistenza-delta>=t.carico*.5f)t.resistenza-=delta;
   }
+  log.avanzo+=resto;
   return quota;
  }
  std::map<int,int> mese(Stagione& st,const Bytes& b,Sequenza& s){

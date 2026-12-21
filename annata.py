@@ -82,6 +82,8 @@ def advance(a,year):
         else:continue
         p=a.eco.drivers[i]
         pay[str(i)]=[v*r//100 for v,r in zip((p.annual,p.point,p.world),rates)]
+    # La griglia definitiva tiene già conto delle firme del giocatore.
+    pay.update(native.rival_contracts(a.seed^(first.year*2654435761),a.team,roster,a.eco.drivers))
     deals=forniture.active(a.deals,first)
     m=production.snapshot(a)
     report['tech_months']=m.pop('tech_months')

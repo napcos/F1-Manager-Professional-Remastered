@@ -171,8 +171,8 @@ def season_move(day,races,step=-1,target=0,due=()):
         raise ValueError('Calendario 1997 non valido')
     return tuple(out)
 
-_technical=bind('tecnica352',I,S,I,c.c_uint32,I,I,I,P,P,P,I,P,P)
-def technical(data,seed,months,team,levels,years=0,history=(),current=None,impact=None):
+_technical=bind('tecnica353',I,S,I,c.c_uint32,I,I,I,P,P,P,I,P,P,P)
+def technical(data,seed,months,team,levels,years=0,history=(),current=None,impact=None,work=None):
     if current is None:current=[levels[:12]]*months
     if not 0<=months<=12 or len(current)!=months or len(history)>years:
         raise ValueError('Periodo sviluppo IA')
@@ -183,10 +183,12 @@ def technical(data,seed,months,team,levels,years=0,history=(),current=None,impac
         raise ValueError('Livelli sviluppo IA')
     monthly=(I*max(1,12*len(rows)))(*(v for r in rows for v in r))
     effects=(I*19)()
+    ledger=(I*(19*9))()
     rules=(I*56)()
     rivals=(c.c_float*76)()
-    if len(levels)<19 or _technical(data,len(data),seed,months,team,years,(I*19)(*levels[:19]),rules,rivals,len(history),monthly,effects):
+    if len(levels)<19 or _technical(data,len(data),seed,months,team,years,(I*19)(*levels[:19]),rules,rivals,len(history),monthly,effects,ledger):
         raise ValueError('Tabelle tecniche incompatibili')
+    if work is not None:work[:]=[ledger[j:j+9] for j in range(0,len(ledger),9)]
     if impact is not None:impact[:]=effects[:]
     def limits(k):
         return rules[k]/1000,[rules[j:j+3] for j in range(k+1,k+28,3)]
@@ -398,3 +400,12 @@ def profile_code(axes,q,drag):
     code=_profile((I*4)(*axes),q,drag)
     if not code:raise ValueError('Profilo progetto')
     return code
+
+_rival_pay=bind('ingaggi353',I,c.c_uint,I,P,MP,MP)
+def rival_contracts(seed,team,grid,drivers):
+    out=(M*38)()
+    if len(drivers)!=59 or not _rival_pay(seed,team,roster_buffer(grid),
+            (M*59)(*(p.annual for p in drivers)),out):
+        raise ValueError('Contratti piloti rivali')
+    return {str(i):[out[2*t+j],drivers[i].point,drivers[i].world]
+            for t,pair in enumerate(grid) if t!=team for j,i in enumerate(pair)}

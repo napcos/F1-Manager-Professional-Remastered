@@ -9,7 +9,7 @@ def update(a):
     if len(a.tech_months)>a.cycles:raise ValueError('Mesi di sviluppo futuri')
     while len(a.tech_months)<a.cycles:a.tech_months.append(a.finance.levels[:12])
     a.rules,a.proposal,a.rivals=native.technical(a.tables,a.seed,a.cycles,a.team,
-        a.finance.levels,s.year-1997,a.tech_history,a.tech_months,a.tech_impact)
+        a.finance.levels,s.year-1997,a.tech_history,a.tech_months,a.tech_impact,a.tech_work)
 
 def valid(size,limits):
     return type(size)==list and len(size)==3 and all(type(v)==int and 0<v<=m for v,m in zip(size,limits))
@@ -24,6 +24,8 @@ def restore(a,settings):
     a.tech_months=settings.get('tech_months',[])
     if type(a.tech_months)!=list:raise ValueError('Registro tecnico')
     a.tech_impact=[]
+    a.tech_work=[]
+    a.rival_detail=None
     update(a)
     caps=a.rules[1]
     a.dimensions=settings.get('dimensions',[row.copy() for row in caps])
@@ -64,13 +66,16 @@ def draw(a,text,btn,gold):
         btn(x+109,622,44,40,'−','measure',2*j)
         text(x+192,642,str(a.dimensions[a.part][j]),19,gold,'mm')
         btn(x+232,622,44,40,'+','measure',2*j+1)
+    if a.rival_detail is not None:
+        draw_rival(a,text,btn,gold,a.rival_detail)
+        return
     text(1015,145,f'RIVALI   /   MESI CHIUSI   {a.cycles}',19,gold)
     for x,label in [(1015,'Team'),(1165,'kg'),(1228,'Carico'),(1310,'Resist.')]:text(x,192,label,16,gold)
     y=231
     for i,(mass,down,drag,_) in enumerate(a.rivals[:12]):
         if i==a.team:continue
         change=a.tech_impact[i]
-        text(1015,y,a.teams[i],17,width=110)
+        btn(1007,y-14,121,28,a.teams[i],'rival_detail',i)
         if change:text(1131,y,'!!' if change<0 else '!',17,'#ff987b' if change<0 else gold)
         for x,v in [(1165,mass),(1228,down),(1310,drag)]:text(x,y,f'{v:.1f}',16)
         y+=30
@@ -78,3 +83,27 @@ def draw(a,text,btn,gold):
     mass,down,drag,_=a.rivals[a.team]
     text(1015,615,'TUA VETTURA DI SERIE',16,gold)
     text(1015,647,f'{mass:.1f} kg    •    Carico {down:.1f}    •    Resist. {drag:.1f}',16,width=348)
+
+
+def monthly_staff(a,i):
+    return (native.payroll(a.eco.drivers[j].annual for j in a.pairs[i]),
+            a.finance.engineer_pay(i),native.payroll(r[1] for r in a.finance.staff[i]))
+
+def draw_rival(a,text,btn,gold,i):
+    from economy import money
+    text(1015,145,a.teams[i].upper(),21,gold,width=350)
+    text(1015,188,'STIPENDI MENSILI',17,gold)
+    pay=monthly_staff(a,i)
+    for j,(label,cost) in enumerate(zip(('Piloti titolari','Ingegneri','Meccanici','Totale'),(*pay,sum(pay)))):
+        y=219+27*j
+        text(1015,y,label,17)
+        text(1360,y,money(cost),17,gold if j==3 else 'white','rm',176)
+    text(1015,344,f'SVILUPPO   /   {a.cycles} MESI CHIUSI',17,gold)
+    start,added,spent,left,weight,down,risk,drag,unused=a.tech_work[i]
+    for j,(label,v) in enumerate((('Punti iniziali',start),('Reintegri',added),('Punti impegnati',spent),
+            ('Peso / carico',f'{weight} / {down}'),('Rischio / resistenza',f'{risk} / {drag}'),
+            ('Quota non utilizzata',unused),('Punti disponibili',left))):
+        y=375+30*j
+        text(1015,y,label,17)
+        text(1360,y,str(v),17,gold if j in (2,6) else 'white','rm',105)
+    btn(1010,600,350,48,'Torna alle scuderie','rival_detail',-1)

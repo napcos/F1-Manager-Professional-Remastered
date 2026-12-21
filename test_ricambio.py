@@ -19,6 +19,11 @@ with tempfile.TemporaryDirectory() as t:
     a.refresh()
     a.start(0)
     assert set(a.debuts)==retired
+    starting={}
+    for i in retired:
+        p=a.eco.drivers[i]
+        starting[i]=native.generated_salary(p.talent,p.experience,p.form,p.focus)
+        assert p.annual==starting[i]
     a.season.today=date(1997,12,31)
     a.screen='calendar'
     a.action('new_year',1997)
@@ -27,7 +32,11 @@ with tempfile.TemporaryDirectory() as t:
         assert a.drivers[i]!=before[i]
         p=a.eco.drivers[i]
         assert 18<=a.ages[i]<=25 and 70<=p.talent<=100
-        assert p.annual==native.generated_salary(p.talent,p.experience,p.form,p.focus)
+        if i in a.free:
+            assert p.annual==starting[i]
+        else:
+            assert p.annual==a.pay[str(i)][0]
+            assert p.annual in [starting[i]//100*rate for rate in range(80,121)]
         assert struct.unpack_from('<I',a.lap_data,38404+i*568+168)[0]==p.talent
     names=a.drivers.copy()
     a.refresh()

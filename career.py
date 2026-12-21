@@ -531,6 +531,7 @@ class Career(Offices):
             self.department=0
         elif cmd=='department':
             self.department=n
+            if n==5:self.rival_detail=None
             if n==7:self.site_confirm=False;self.site_note=''
             if n==3:prove.wind_action(self,'wind_reset',0)
             if n==6:self.test_result=None;self.test_note=''
@@ -542,6 +543,8 @@ class Career(Offices):
             cantieri.action(self,cmd,n)
         elif cmd=='part':self.part=n
         elif cmd=='vehicle':self.vehicle=n
+        elif cmd=='rival_detail' and self.screen=='factory' and self.department==5:
+            if -1<=n<12 and n!=self.team:self.rival_detail=None if n==-1 else n
         elif cmd in ('measure','adapt') and self.screen=='factory' and self.department==5:
             i=self.part
             cap=self.rules[1][i]

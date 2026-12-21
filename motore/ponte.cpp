@@ -68,11 +68,11 @@ extern "C" int garage320(const int* tipi,int n,int* montati,int autoId,int tipo,
 }
 
 // Tabelle estratte in fase di compilazione. Nessun codice DOS viene eseguito.
-extern "C" int tecnica352(const char* dati,int n,unsigned seme,int mesi,int team,int anni,
+extern "C" int tecnica353(const char* dati,int n,unsigned seme,int mesi,int team,int anni,
                           const int* livelli,int* limiti,float* rivali,int storico,
-                          const int* mesiLivello,int* impatto) noexcept {
+                          const int* mesiLivello,int* impatto,int* investimenti) noexcept {
  using namespace officina;
- if(!mesiLivello||!impatto||storico<0||storico>anni||!dati||n!=1092||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
+ if(!investimenti||!mesiLivello||!impatto||storico<0||storico>anni||!dati||n!=1092||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
  try {
   Bytes b(2128586,0);
   const char* extra=dati+960;
@@ -111,11 +111,14 @@ extern "C" int tecnica352(const char* dati,int n,unsigned seme,int mesi,int team
    if(i<12)ordine.push_back(i+1);
   }
   std::array<int,19> cicli{};
+  std::array<SviluppoIA::Registro,19> registro{};
   std::fill_n(impatto,19,0);
   for(int anno=0;anno<=storico;anno++){
    reg.prepara(annuale);
    int minimo=reg.attuali().minimo,tetto=SviluppoIA{}.tetto(b,reg.attuali());
    cicli.fill(0);
+   registro={};
+   for(int id:ordine)if(id!=team+1)registro[id-1].inizio=sviluppo.dati.at(id).residuo;
    for(auto& r:reparti)r.massa=std::max(r.massa,minimo);
    for(int m=0;m<(anno==storico?mesi:12);m++){
     for(int id:ordine){
@@ -125,7 +128,7 @@ extern "C" int tecnica352(const char* dati,int n,unsigned seme,int mesi,int team
      auto& r=reparti[i];
      r.livello=livello;
      check(r.livello>=1&&r.livello<=9,"Livello mensile");
-     cicli[i]+=SviluppoIA::ciclo(sviluppo.dati.at(id),r,minimo,tetto,rng[i])>0;
+     cicli[i]+=SviluppoIA::ciclo(sviluppo.dati.at(id),r,minimo,tetto,rng[i],&registro[i])>0;
      limita(sviluppo.dati.at(id));
     }
    }
@@ -153,6 +156,11 @@ extern "C" int tecnica352(const char* dati,int n,unsigned seme,int mesi,int team
   for(int i=0;i<19;i++){
    auto& t=sviluppo.dati.at(i+1);
    check(std::isfinite(t.resistenza)&&std::isfinite(t.carico),"Profilo non finito");
+   const auto& l=registro[i];
+   int saldo=l.inizio+l.ricarica-l.quota;
+   if(i<12&&i!=team)check(saldo==t.residuo,"Saldo sviluppo");
+   check(l.quota==l.massa+l.carico+l.rischio+l.resistenza+l.avanzo,"Quota sviluppo");
+   for(int v:{l.inizio,l.ricarica,l.quota,saldo,l.massa,l.carico,l.rischio,l.resistenza,l.avanzo})*investimenti++=v;
    for(float v:{reparti[i].massa/1000.f,t.carico,t.resistenza,float(cicli[i])})*rivali++=v;
   }
   return 0;
@@ -878,4 +886,33 @@ extern "C" int wind_limit350(int code,int previous,int gain) noexcept {
   int q=code%32,x=(code/1024)%65;
   return 50-q-previous-gain>=std::min(100,60+q+x*100/160)/2?previous+gain:previous;
  }catch(...){return previous;}
+}
+
+// 334E6: in gennaio applica i contratti IA già selezionati a ottobre.
+// Gli ingaggi della squadra gestita seguono invece le offerte del giocatore.
+extern "C" int ingaggi353(unsigned seed,int team,const int* grid,const int64_t* annual,int64_t* out) noexcept {
+ using namespace officina;
+ if(!grid||!annual||!out||team<0||team>=19)return 0;
+ try {
+  Stagione st;
+  Sequenza rng{seed};
+  for(int t=0;t<19;t++){
+   st.mondiale.squadre[t+1].gestita=t==team;
+   for(int j=0;j<2;j++){
+    int i=grid[t*2+j];
+    if(i<0||i>=59||st.piloti.count(i+1)||annual[i]<0||annual[i]>=1000000000000LL)return 0;
+    auto& p=st.piloti[i+1];
+    st.mondiale.piloti.try_emplace(i+1);
+    p.stipendio=annual[i];
+    if(t!=team)p.firma(t+1,j+1);
+   }
+  }
+  st.aggiorna(false,rng);
+  for(int k=0;k<38;k++){
+   auto& p=st.piloti.at(grid[k]+1);
+   if(p.stipendio>=1000000000000LL)return 0;
+   out[k]=p.stipendio;
+  }
+  return 1;
+ }catch(...){return 0;}
 }
