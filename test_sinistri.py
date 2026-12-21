@@ -29,11 +29,11 @@ with tempfile.TemporaryDirectory() as tmp:
     click('finish_live')
     assert a.wear and sinistri.faults(a,0) and not sinistri.faults(a,1)
     print('Incidente',a.wear)
-    click('calendar');click('boxes');click('boxcar',2);click('assign',0)
+    click('calendar');click('boxes');click('service_gp');click('boxcar',2);click('assign',0)
     assert partenza.seats(a)==[2,1]
     a.refresh();a.start(0)
     assert partenza.seats(a)==[2,1] and sinistri.faults(a,0)
-    click('calendar');click('boxes');click('boxcar',0)
+    click('calendar');click('boxes');click('service_gp');click('boxcar',0)
     before=a.cash.balance
     expected=0
     while sinistri.faults(a,0):
@@ -55,14 +55,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert set(a.cargo['parts'])=={1,2}
     click('move',2)
 
-    click('depart');click('arrive');click('boxes')
+    click('depart');click('arrive');click('boxes');click('service_gp')
     a.action('swap',2)
     assert a.fitted[0][0]==0
     click('swap',1)
     a.wear['1']=46
     a.store()
     a.refresh();a.start(0)
-    click('boxes')
+    click('boxes');click('service_gp')
     assert sinistri.faults(a,0)==[2]
     click('repair',2)
     assert not sinistri.faults(a,0)
@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as tmp:
     click('office');click('room',2);click('load_page')
     click('advance_load');click('advance_load')
     click('stars',1);click('bulk')
-    click('depart');click('arrive');click('boxes')
+    click('depart');click('arrive');click('boxes');click('service_gp')
     click('swap',1)
     a.wear['1']=46
     click('swap',2)

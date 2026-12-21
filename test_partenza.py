@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if w==1280 and len(sys.argv)>2:im.save(sys.argv[2])
     click('depart');assert a.screen=='viaggio'
     resume();assert a.screen=='ufficio_gp'
-    click('boxes');click('swap',1)
+    click('boxes');click('service_gp');click('swap',1)
     assert a.fitted[2][0]==1 and not a.cargo['parts']
     click('return_gp')
     for i in range(6):

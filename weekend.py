@@ -205,7 +205,7 @@ def action(a,cmd,n,preview=False):
     if n<5:
         stint=[0 if sinistri.faults(a,car) else stint[i] for i,car in enumerate(partenza.seats(a))]
     elif any(sinistri.faults(a,car) and w['rows'][i][18] for i,car in enumerate(partenza.seats(a))):
-        partenza.action(a,'boxes',0)
+        partenza.action(a,'service_gp',0)
         a.box_notice='Ripara la vettura o assegna la riserva'
         return
     key=('0','fp2','fp3','1','warmup','2')[n]

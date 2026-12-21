@@ -12,15 +12,12 @@ class Classic:
     def __init__(self,v):
         self.detail=True
         self.pcx={i:v.image(v.groups[0][i],False) for i in [0,1,2,12,14,15,16,22,49,51,52,56,83,90,91,92,98]}
-        # Slot di livrea del camion e della fascia sulla schermata carico.
-        for i,first in ((22,192),(90,216)):
-            _,_,w,h,_,raw=v.groups[0][i]
-            img=Image.frombytes("P",(w,h),raw[:w*h]);pal=bytearray(raw[-768:])
-            for k in range(first,256):
-                if pal[k*3:k*3+3]==bytes((255,0,255)):
-                    lum=(k-first)/58 if i==22 else 0.6
-                    pal[k*3:k*3+3]=bytes((min(255,int(35+300*lum)),max(4,int((lum-.68)*630)),max(9,int((lum-.68)*630))))
-            img.putpalette(pal);self.pcx[i]=img.convert("RGB")
+        # Mantieni gli indici originali, anche quando il PCX usa segnaposto verdi o magenta.
+        self.team_layers={i:v.groups[0][i][-1] for i in (22,49,67,80,90,91,92)}
+        self.team_palettes=v.pals[33:65]
+        self.garage_sprites={int(r[1].split('/')[0]):r[2:] for r in v.groups[1]
+                              if 7592<=int(r[1].split('/')[0])<=7630 and r[1].endswith('/0')}
+        self.livery_key=None
         self.sponsor_palette=v.groups[0][84][-1][-768:]
         self.track=self.pcx[56]
         self.wood=self.pcx[0].crop((0,0,89,456))
@@ -43,6 +40,33 @@ class Classic:
         ids={925,926,927,928,929,931,932,933,935,938,982,983,988}
         self.art={r[1]:v.image(r,False) for r in v.groups[1] if int(r[1].split('/')[0]) in ids}
         self.cache=None
+
+    def team_scene(self,data,team,pic,cars):
+        if pic not in self.team_layers:return self.pcx[pic]
+        import struct
+        # TEAMS.DAT ha due riferimenti consecutivi a record da 4 + 768 byte.
+        offset=len(data)-19*1212+team*1212+220
+        refs=struct.unpack_from('<II',data,offset)
+        index,rem=divmod(refs[0]-10363058,772)
+        if rem or index not in range(0,32,2) or refs[1]!=refs[0]+772:
+            raise ValueError('Palette scuderia non valida')
+        key=(team,index,pic,tuple(cars))
+        if key==self.livery_key:return self.livery
+        raw=self.team_layers[pic]
+        pal=raw[-768:-192]+self.team_palettes[index+int(pic==67)][-192:]
+        img=Image.frombytes('P',(640,480),raw[:640*480])
+        img.putpalette(pal)
+        out=img.convert('RGB')
+        if pic==67:
+            for car,(x,y) in enumerate(((12,214),(404,214),(225,215))):
+                if not cars[car]:continue
+                w,h,_,pixels=self.garage_sprites[7592+3*min(team,12)+car]
+                sprite=Image.frombytes('P',(w,h),pixels)
+                sprite.putpalette(pal)
+                out.paste(sprite.convert('RGB'),(x,y),sprite.point([0]+[255]*255,'L'))
+        self.livery_key=key
+        self.livery=out
+        return out
 
     def background(self,W,H,wood=False):
         if self.cache and self.cache[0]==(W,H,wood):return self.cache[1].copy()

@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
     click('gp_run',1)
     assert weekend.stage(w)==2 and w['tyre_history']['fp2']==[None,None]
     assert all(not r[1] for r in w['sessions'][0][-2:])
-    click('calendar');click('boxes');click('adjust',1);click('return_gp');click('gp_run',2)
+    click('calendar');click('boxes');click('setup');click('adjust',1);click('return');click('return_gp');click('gp_run',2)
     assert w['rows'][0][2]==35
     click('calendar')
     for _ in range(6):click('laps')

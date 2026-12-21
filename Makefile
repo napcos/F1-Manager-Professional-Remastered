@@ -18,6 +18,7 @@ check: all check-native
 	python test_monitor.py "$(ISO)"
 	python test_serbatoio.py "$(ISO)"
 	python test_agenda.py "$(ISO)"
+	python test_garage361.py "$(ISO)"
 	python test_treni.py "$(ISO)"
 	python test_partenza.py "$(ISO)"
 	python test_weekend.py "$(ISO)"

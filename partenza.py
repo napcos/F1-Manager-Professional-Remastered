@@ -4,7 +4,7 @@ from hd import face
 from classic import italic
 import forniture,production,weekend,struct,time,prove,sinistri
 
-SCREENS=('rampa','carico','gomme','vetture','viaggio','ufficio_gp','box_gp','tattica_gp','monitor_gp')
+SCREENS=('garage_gp','setup_gp','rampa','carico','gomme','vetture','viaggio','ufficio_gp','box_gp','tattica_gp','monitor_gp')
 AIR=(0,1,2,6,15)
 # Centri delle aree sulla vista dall'alto della vettura nel PCX 90.
 AREAS=((405,366),(205,320),(374,352),(307,360),(273,325),(336,344),(342,378),(241,362),(256,343))
@@ -52,6 +52,11 @@ def restore(a,c):
     if type(style)!=list or len(style)!=2 or any(type(v)!=int or v not in range(-100,101,20) for v in style):raise ValueError('Stile')
     state=c.get('live',[1,0,0])
     if type(state)!=list or len(state)!=3 or any(type(v)!=int or not 0<=v<=32 for v in state) or not state[0] or 1 in state[1:]:raise ValueError('Monitor')
+    saved=c.get('saved_setup',{})
+    if type(saved)!=dict or set(saved)-{'0','1','2'}:raise ValueError('Memoria assetto')
+    for row in [c.get('reserve_setup',list(prove.BASE[:3])),*saved.values()]:
+        if (type(row)!=list or len(row)!=3 or any(type(v)!=int or not lo<=v<=hi
+                for v,(lo,hi,_) in zip(row,prove.LIMITS))):raise ValueError('Assetto box')
     treni.validate(c)
     a.cargo=c
     if volume(a)>capacity(a) or (c['away'] and ready(a)):raise ValueError('Carico non valido')
@@ -95,9 +100,23 @@ def seats(a):
     cars=a.cargo['cars']
     return a.cargo.get('seats',[i if cars[i] else 2 for i in range(2)])
 
+def settings(a,car):
+    pair=seats(a)
+    if car not in pair:return a.cargo.setdefault('reserve_setup',list(prove.BASE[:3]))
+    return a.setups.setdefault(str(2*a.cargo['gp']+pair.index(car)),list(prove.BASE))
+
 def items(a,side):
     return [u for u in production.warehouse(a) if u.presente and u.indice==a.load_part and
             (u.id in a.cargo['parts'])==bool(side) and not any(u.id in r for r in a.fitted)]
+
+def change_fuel(c,w,step,cmd,n):
+    totals=weekend.plan(w) if step==3 else c.get('practice',[3,3])
+    loaded=c.setdefault('loaded',[v or 3 for v in totals])
+    requested=c.setdefault('requested',loaded[:])
+    if cmd=='fuel':
+        i,j=divmod(n,2)
+        requested[i]=max(1,min(32,requested[i]+2*j-1))
+    else:loaded[n]=requested[n]
 
 def action(a,cmd,n):
     c=a.cargo
@@ -109,7 +128,7 @@ def action(a,cmd,n):
         a.screen='carico';return
     if cmd=='cycle':a.load_part+=n;return
     if cmd=='arrive':a.screen='ufficio_gp';return
-    if a.screen in ('ufficio_gp','tattica_gp'):
+    if a.screen in ('ufficio_gp','tattica_gp','garage_gp'):
         a.gp_index=c['gp']
         w=weekend.entry(a,c['gp'])
         step=weekend.stage(w)
@@ -138,13 +157,7 @@ def action(a,cmd,n):
             else:marked.append(n)
             a.store();return
         if cmd in ('fuel','refuel') and step<5:
-            totals=weekend.plan(w) if step==3 else c.get('practice',[3,3])
-            loaded=c.setdefault('loaded',[v or 3 for v in totals])
-            requested=c.setdefault('requested',loaded[:])
-            if cmd=='fuel':
-                i,j=divmod(n,2)
-                requested[i]=max(1,min(32,requested[i]+2*j-1))
-            else:loaded[n]=requested[n]
+            change_fuel(c,w,step,cmd,n)
             a.store();return
         if cmd=='laps' and step in (0,1,2,4):
             i,j=divmod(n,2)
@@ -157,20 +170,41 @@ def action(a,cmd,n):
             choices=[0]+list(range(3,weekend.remaining(w)[i]+1))
             v[i]=choices[max(0,min(len(choices)-1,choices.index(v[i])+2*j-1))]
             w['plan']=v;a.store();return
-    if cmd=='adjust' and a.screen=='box_gp' and a.boxcar in seats(a):
-        row=a.setups.setdefault(str(2*c['gp']+seats(a).index(a.boxcar)),list(prove.BASE))
-        k,j=divmod(n,2)
-        lo,hi,delta=prove.LIMITS[k]
-        row[k]=max(lo,min(hi,row[k]+delta*(2*j-1)))
-        a.store();return
+    if cmd=='route_gp' and a.screen=='setup_gp':
+        a.route_gp=not getattr(a,'route_gp',False);return
+    if cmd=='setup' and a.screen in ('garage_gp','setup_gp') and n in range(3) and c['cars'][n]:
+        a.route_gp=False;a.boxcar=n;a.screen='setup_gp';return
+    if a.screen=='setup_gp':
+        car=a.boxcar
+        row=settings(a,car)
+        if cmd=='save_setup':c.setdefault('saved_setup',{})[str(car)]=row[:3]
+        elif cmd=='load_setup' and str(car) in c.get('saved_setup',{}):row[:3]=c['saved_setup'][str(car)]
+        elif cmd=='default_setup':row[:3]=prove.BASE[:3]
+        elif cmd=='copy_setup' and n in range(3) and c['cars'][n]:settings(a,n)[:3]=row[:3]
+        elif cmd=='adjust' and n in range(6):
+            k,j=divmod(n,2)
+            lo,hi,delta=prove.LIMITS[k]
+            row[k]=max(lo,min(hi,row[k]+delta*(2*j-1)))
+        elif cmd in ('fuel','refuel') and car in seats(a):
+            w=weekend.entry(a,c['gp'])
+            step=weekend.stage(w)
+            if step>=5 or (n//2 if cmd=='fuel' else n)!=seats(a).index(car):return
+            change_fuel(c,w,step,cmd,n)
+        else:row=None
+        if row is not None:a.store();return
     if cmd=='gp_sessions':weekend.open_gp(a,c['gp']);return
     if cmd=='boxes':
+        a.screen='garage_gp';a.boxcar=seats(a)[0];return
+    if cmd=='service_gp':
         a.screen='box_gp';a.load_part=0;a.offsets=[0,0];a.boxcar=seats(a)[0];return
     if cmd=='boxcar' and n in range(3) and c['cars'][n]:a.boxcar=n;return
     if a.screen=='box_gp':
         car=a.boxcar
         pair=seats(a)
         if cmd=='assign' and n in (0,1) and car not in pair and c['cars'][car] and not sinistri.faults(a,car):
+            old=settings(a,pair[n])
+            spare=settings(a,car)
+            old[:3],spare[:3]=spare[:3],old[:3]
             pair[n]=car;c['seats']=pair;a.store();return
         if cmd=='repair' and n in sinistri.faults(a,car):
             return sinistri.repair(a,sinistri.key(a,car,n),n)
@@ -187,7 +221,7 @@ def action(a,cmd,n):
     elif cmd=='return_gp':a.screen='ufficio_gp';return
     elif cmd=='return':
         if a.screen=='ufficio_gp':a.room=0
-        a.screen={'carico':'rampa','gomme':'carico','vetture':'carico','box_gp':'ufficio_gp','tattica_gp':'ufficio_gp'}.get(a.screen,'office')
+        a.screen={'setup_gp':'garage_gp','garage_gp':'ufficio_gp','carico':'rampa','gomme':'carico','vetture':'carico','box_gp':'ufficio_gp','tattica_gp':'ufficio_gp'}.get(a.screen,'office')
         return
     elif cmd=='calendar':a.screen='calendar';return
     elif cmd=='advance_load':
@@ -225,15 +259,15 @@ def action(a,cmd,n):
 
 def draw(a,W,H):
     c=a.cargo;gp=c['gp'];page=a.screen
-    pic={'rampa':22,'carico':90,'vetture':91,'gomme':92,'viaggio':52 if gp in AIR else 51,'ufficio_gp':49,'tattica_gp':49,'monitor_gp':49,'box_gp':91}[page]
-    src=a.skin.pcx[pic]
+    pic={'garage_gp':67,'setup_gp':80,'rampa':22,'carico':90,'vetture':91,'gomme':92,'viaggio':52 if gp in AIR else 51,'ufficio_gp':49,'tattica_gp':49,'monitor_gp':49,'box_gp':91}[page]
+    src=a.skin.team_scene(a.base_laps,a.team,pic,c['cars'])
     u=min(W/640,H/480)
     def xy(x,y):return round(W/2+(x-320)*u),round(H/2+(y-240)*u)
     def box(x,y,w,h):return (*xy(x,y),*xy(x+w,y+h))
     l,t,r,b=box(0,0,640,480)
     out=Image.new('RGB',(W,H),'#18191a')
     # Mantieni le proporzioni e prolunga ai lati solo i margini dello sfondo.
-    if l>0 and page in ('rampa','viaggio','ufficio_gp','tattica_gp','monitor_gp'):
+    if l>0 and page in ('garage_gp','setup_gp','rampa','viaggio','ufficio_gp','tattica_gp','monitor_gp'):
         from PIL import ImageFilter
         margin=ImageOps.fit(src,(W,H)).filter(ImageFilter.GaussianBlur(max(6,round(10*u))))
         out=Image.blend(out,margin,0.43)
@@ -263,6 +297,98 @@ def draw(a,W,H):
         fill(0,441,640,39,dark)
         for i,(name,cmd,n) in enumerate([('Ufficio','return',0),('Design','department',2),('Fabbrica','department',0),('Tunnel','department',3),('Assembl.','department',4),('Magazzino','inventory',0),('Partenza','load_page',0)]):
             btn(2+91*i,444,89,20,name,cmd,n,green if i==6 and not ready(a) else '#761c16' if i==6 else '#313334')
+        return out
+    if page in ('garage_gp','setup_gp'):
+        import treni
+        w=weekend.entry(a,gp)
+        step=weekend.stage(w)
+        pair=seats(a)
+        rain=w['rows'][0][7] if w else a.setups.get(str(2*gp),prove.BASE)[5]
+        results=weekend.tables(w)
+        last=results[max(results)] if results else []
+        def circuit(x,y,width,height):
+            im=ImageOps.contain(a.skin.maps[gp],(round(width*u),round(height*u)),Image.Resampling.LANCZOS)
+            out.paste(im,xy(x+(width-im.width/u)/2,y+(height-im.height/u)/2))
+        if page=='garage_gp':
+            text(75,14,a.season.today.strftime('%d.%m.%Y'),10)
+            text(75,29,weekend.NAMES[step],10)
+            if step<5:text(563,28,weekend.clock(weekend.LIMITS[step]-weekend.elapsed(w,step)-c.get('wait_ms',0)),11)
+            for x,y,label in ((53,74,'—'),(116,74,'—'),(53,123,'—'),(116,123,'Pioggia' if rain else 'Secco')):
+                text(x,y,label,10,width=53)
+            for i,line in enumerate(last[:8]):
+                text(241,56+11*i,str(i+1)+'  '+a.drivers[line[0]],9,width=119)
+            hit(179,49,126,91,'gp_sessions')
+            fill(493,49,125,91,dark)
+            circuit(493,49,125,91)
+            for i,car in enumerate(pair):
+                text(357,76+i*32,'12T'[car],16,gold)
+                for k,label in enumerate(('Gomme','Serbatoio')):
+                    fill(380,64+i*32+15*k,66,10,green)
+                    text(413,69+i*32+15*k,label,8,width=64)
+                x=352*i
+                a.skin.portrait(out,a.pair[i],box(x+1,420,30,30))
+                text(x+16,465,'12T'[car],17,'black')
+                best=next((r[1] for r in last if r[0]==a.pair[i]),0)
+                text(x+62,469,prove.clock(best/1000) if best else '—',8,width=45)
+                text(x+138,469,str(c.get('style',[0,0])[i]),9)
+                text(x+264,473,'Box',9)
+            for i,(x,width) in enumerate(((12,201),(423,205),(225,185))):
+                if c['cars'][i]:hit(x,214,width,177,'setup',i)
+            for x,label,cmd in ((7,'Officina','service_gp'),(167,'Gomme','tyres'),(327,'Tattiche','tactic'),(487,'Indietro','return_gp')):
+                btn(x,397,146,21,label,cmd)
+            return out
+        car=a.boxcar
+        row=settings(a,car)
+        if getattr(a,'route_gp',False):
+            fill(80,40,480,399,dark)
+            circuit(90,50,460,330)
+            laps,length,total=a.tracks[gp]
+            text(320,393,f'{laps} giri   •   {length} m   •   {total/1000:.3f} km',13,width=400)
+            btn(265,409,110,24,'Indietro','route_gp')
+            return out
+        for i,x in enumerate((476,512,550)):
+            if c['cars'][i]:hit(x,6,32,31,'setup',i)
+            else:fill(x,6,32,31,dark)
+            if i==car:d.rectangle(box(x,6,32,31),outline='white',width=max(1,round(u*2)))
+            if i!=car and c['cars'][i]:btn(457,354+25*i,56,17,'Copia','copy_setup',i,size=9)
+        badge=a.skin.badges[a.team].resize((round(31*u),round(25*u)))
+        out.paste(badge,xy(598,10))
+        for k,y in enumerate((76,145,214)):
+            for j in range(2):hit(243,y+17+16*j,19,15,'adjust',2*k+1-j)
+            text(252,y+9,str(row[k]),10)
+            if k<2:
+                import math
+                angle=math.radians(row[k])
+                d.line([xy(190,y+50),xy(190+45*math.cos(angle),y+50-45*math.sin(angle))],fill='white',width=max(1,round(2*u)))
+                text(291,y+28,str(row[k])+'°',13,gold,width=46)
+            else:
+                fill(218,231,20,30,dark)
+                fill(218,257-(row[k]-1)*1.6,20,4,gold)
+        if car in pair:
+            driver=pair.index(car)
+            a.skin.portrait(out,a.pair[driver],box(335,356,75,77))
+            hit(189,284,129,49,'tyres')
+            if 'sets' in c:
+                rack=c['sets'][driver]
+                text(225,322,treni.label(rack,rack['plan'][0]),10)
+            if step<5:
+                totals=weekend.plan(w) if step==3 else c.get('practice',[3,3])
+                loaded=c.get('loaded',[v or 3 for v in totals])[driver]
+                request=c.get('requested', [loaded,loaded])[driver]
+                text(425,292,str(request),10,gold,width=22)
+                for j in range(2):hit(434,300+16*j,18,16,'fuel',2*driver+1-j)
+                btn(325,285,49,46,'Rifornisci','refuel',driver,size=9)
+                text(546,313,str(loaded),13)
+                text(600,313,str(totals[driver]),13)
+        else:text(373,397,'Riserva',11,width=70)
+        for x,y in ((120,77),(120,146),(120,215),(120,284)):
+            text(x+27,y+24,'Pioggia' if rain else 'Secco',10,width=50)
+        circuit(575,146,48,48)
+        circuit(575,216,48,48)
+        for y,label,cmd in ((351,'Carica','load_setup'),(374,'Salva','save_setup'),(403,'Predefinito','default_setup'),(432,'Indietro','return')):
+            active=cmd!='load_setup' or str(car) in c.get('saved_setup',{})
+            btn(531,y,100,20,label,cmd if active else None,color='#434647' if active else dark)
+        btn(425,432,100,20,'Percorso','route_gp')
         return out
     stamp()
     def lights(trace,now):
@@ -431,13 +557,7 @@ def draw(a,W,H):
             btn(447,384,90,20,'Indietro','return')
             btn(447,407,90,20,'Annulla','return')
         else:
-            if a.boxcar in seats(a):
-                setup=a.setups.get(str(2*gp+seats(a).index(a.boxcar)),prove.BASE)
-                for k,title in enumerate(('Ala ant.','Ala post.','Sospensioni')):
-                    x=94+152*k
-                    btn(x,440,24,24,'−','adjust',2*k)
-                    text(x+73,452,f'{title} {setup[k]}',11,width=94)
-                    btn(x+123,440,24,24,'+','adjust',2*k+1)
+            btn(250,440,140,24,'Garage','boxes')
             w=weekend.entry(a,gp)
             step=weekend.stage(w)
             remaining=weekend.clock(weekend.LIMITS[step]-weekend.elapsed(w,step)-c.get('wait_ms',0)) if step<5 else 'Pre-gara'

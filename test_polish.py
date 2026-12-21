@@ -15,7 +15,8 @@ with tempfile.TemporaryDirectory() as t:
         assert focus(a,((l+r)//2,(t+b)//2))[1]==(l,t,r,b)
         a.action(*op)
     for i in range(17):
-        a.action('room',2)
+        a.action('calendar',0)
+        a.action('view_track',i)
         a.action('track',i)
         a.render(1280,720)
         select('open',0)
