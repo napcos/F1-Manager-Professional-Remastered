@@ -31,6 +31,7 @@ check: all check-native
 	python test_stagioni352.py "$(ISO)"
 	python test_investimenti353.py "$(ISO)"
 	python test_banca354.py "$(ISO)"
+	python test_merchandising355.py "$(ISO)"
 	python test_galleria346.py "$(ISO)"
 	python test_tecnica.py "$(ISO)"
 	python test_montaggio.py "$(ISO)"

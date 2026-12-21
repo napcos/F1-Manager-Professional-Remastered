@@ -11,6 +11,7 @@ class Finance:
     def __init__(self,iso,palette):
         raw=read_data(iso,'finance')
         self.sponsors=[]
+        self.catalog=[]
         self.names=[]
         self.partners={}
         self.engines={}
@@ -28,6 +29,7 @@ class Finance:
         records=iter(native.people(raw,False))
         for line in raw.decode('cp850').splitlines():
             kind,*fields=line.split('\t')
+            if kind=='Y':self.catalog.append((fields[0],*map(int,fields[1:])))
             if kind=='I':self.engineer_terms.append(tuple(map(int,fields)))
             if kind=='U':self.department_data.append(list(map(int,fields)))
             if kind=='H':self.head_traits.append(int(fields[0]))
@@ -59,6 +61,7 @@ class Finance:
             elif kind=='D':
                 n,cost,who,pay=fields
                 self.staff[-1].append((int(n),int(cost),who,int(pay)))
+        if len(self.catalog)!=21:raise ValueError('Catalogo merchandising')
         self.initial_levels=self.levels.copy()
         if len(self.department_data)!=19 or len(self.head_traits)!=76 or len(self.grades)!=475 or len(self.engineer_terms)!=76 or len(self.mechanic_rates)!=95:raise ValueError("Dati premi personale")
         if len(self.rates)!=9 or len(self.workforce)!=19 or len(self.engineers)!=76 or len(self.sponsors)!=85 or len(self.staff)!=19 or len(self.table)!=5:

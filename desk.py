@@ -116,8 +116,9 @@ class Desk:
         app.skin.panel(out,rect(-390,-145,780,290))
         if self.dialog=='phone':
             label(-92,'TELEFONO',29)
-            button(-356,-36,330,'Banca',('bank',0))
-            button(26,-36,330,'Sponsor',('sponsors',0))
+            button(-356,-56,330,'Banca',('bank',0))
+            button(26,-56,330,'Sponsor',('sponsors',0))
+            button(-165,4,330,'Merchandising',('shop',0))
         else:
             label(-82,self.dialog,29)
             label(-14,HELP[self.dialog],19)

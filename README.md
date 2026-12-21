@@ -4,9 +4,9 @@ F1man è un progetto in sviluppo per riportare il gestionale **F1 Manager Profes
 
 Il progetto combina C++17 e Python 3. Durante la compilazione importa i dati e le risorse dalla **ISO dell’edizione italiana originale**, che devi fornire tu. L’immagine del disco non è inclusa nel repository.
 
-## Stato del progetto · 0.3.54
+## Stato del progetto · 0.3.55
 
-Il completamento complessivo è stimato al **48,8%** rispetto all’obiettivo della versione 1.0. La stima tiene conto delle funzioni giocabili, della loro integrazione nella carriera e della fedeltà all’originale.
+Il completamento complessivo è stimato al **49,2%** rispetto all’obiettivo della versione 1.0. La stima tiene conto delle funzioni giocabili, della loro integrazione nella carriera e della fedeltà all’originale.
 
 | Area | Completamento stimato | Cosa resta da fare |
 |---|---:|---|
@@ -16,7 +16,7 @@ Il completamento complessivo è stimato al **48,8%** rispetto all’obiettivo de
 | Sviluppo, fabbrica e magazzino | 80% | Verificare le caratteristiche dei singoli pezzi di serie e i costi della galleria. |
 | Weekend di gara e simulazione in pista | 65% | Integrare la telemetria, ampliare gli ordini in gara e verificare i guasti. |
 | Interfaccia widescreen e uffici | 50% | Completare i menu, le aree interattive e gli sfondi. |
-| Economia, sponsor e fornitori | 50% | Verificare la valutazione bancaria e integrare merchandising e costi delle forniture. |
+| Economia, sponsor e fornitori | 55% | Verificare la valutazione bancaria e le vendite dei prodotti, integrare i costi delle forniture. |
 | Intelligenza artificiale delle scuderie | 60% | Verificare le penalità su più stagioni e il ruolo della cassa nelle decisioni dei rivali. |
 | Migrazione a C++ | 40% | Trasferire le funzioni ancora in Python ed eliminare la dipendenza dall’interprete. |
 | Grafica 3D | 0% | Realizzare la visualizzazione di componenti, vetture, circuiti e box. |

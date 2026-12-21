@@ -143,3 +143,41 @@ extern "C" void bank354(int principal,int years,int level,int count,int64_t debt
     out[1]=installment354(principal,years,rate);
     out[2]=out[1]>0 && principal%1000==0 && count<25 && (grade<5 || ratio==0);
 }
+
+// Catalogo: classe di domanda, materiale, prezzo, lotto, sensibilità.
+// La variazione usa il seme della carriera e resta stabile riaprendo il menu.
+extern "C" int merchandise355(const int* product,unsigned seed,int id,int level,int active,
+                              int material,int price,int lots,int64_t* out){
+    const int tier=product[0],base=product[1],retail=product[2],lot=product[3],type=product[4];
+    if(tier<1 || tier>5 || type<1 || type>5 || base<1 || retail<base || lot<1 || lot>1000 ||
+       active<0 || active>=100 || material<base || material>=1000000 || price<retail-base+material ||
+       price>=1000000 || lots<1 || int64_t(lots)*lot*material>=100000000) return 0;
+    constexpr int low[]={0,70,50,30,20,5}, high[]={0,100,80,60,40,30};
+    unsigned r=seed ^ (unsigned(id+1)*0x9e3779b9u);
+    r=(r^(r>>16))*0x7feb352du;
+    r=(r^(r>>15))*0x846ca68bu;
+    r^=r>>16;
+    int demand=low[tier]+int(r%(high[tier]-low[tier]+1));
+    out[0]=demand;
+    demand/=active+1;
+    if(material==base) demand=demand*8/10;
+    else {
+        const float quality=std::min(150.f,100.f*(material-base)/base);
+        if(quality<100) demand=int(demand*(1.L+quality/300.L));
+        else demand=int((demand*4/3)*(1.L+(quality-100)/100.L));
+    }
+    const int bonus=3*std::clamp(level-2,1,5);
+    demand=demand*(100+int((r>>12)%(bonus+1)))/100;
+    constexpr int scale[]={0,1000,500,100,20,10};
+    const int64_t full=int64_t(scale[type])*retail;
+    const auto loss=int64_t(price-retail)*100;
+    out[1]=std::clamp<int64_t>(demand*std::max<int64_t>(0,full-loss)/full,0,100);
+    out[2]=lots*lot;
+    out[3]=out[2]*material;
+    return 1;
+}
+
+extern "C" int merchandise_sales355(int group,int lot,int demand,int stock){
+    if(group<1 || group>5 || lot<1 || lot>1000 || demand<0 || demand>100 || stock<=0) return 0;
+    return std::min(stock,(group*20*lot/16)*demand/100);
+}

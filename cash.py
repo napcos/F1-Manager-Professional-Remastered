@@ -151,13 +151,13 @@ class Cash:
 
     @property
     def balance(self):
-        return self.gross-self.spent+self.sport()+self.credit()-self.paid()
+        return self.gross-self.spent+self.sport()+self.credit()-self.paid()+self.shop.net()
 
     def net_row(self,m):
         row=self.rows[m-self.first].copy()
         row[-1]-=sum(n*price for stamp,_,n,price,_ in self.orders if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
         row[-1]-=sum(cost for stamp,cost in self.fees+self.repairs+self.dismissals+self.construction+self.drawings if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
-        row[-1]+=self.sport(m)-self.paid(m)
+        row[-1]+=self.sport(m)-self.paid(m)+self.shop.net(end(m,self.year))
         row[-1]+=sum(r[1] for r in self.loans if int(r[0][:4])==self.year and date.fromisoformat(r[0])<end(m,self.year))
         self.add_bonuses(row,m)
         return row
@@ -304,7 +304,7 @@ def draw(a,btn,txt,d,rect,out):
     if not c.rows:txt(90,350,'Nessuna chiusura registrata. Gli stipendi vengono pagati a fine mese.',20)
     if m<=12:
         row=c.estimate(a,m)
-        row[-1]+=c.sport()-c.spent+c.credit()-c.paid()-c.bank_month(m)
+        row[-1]+=c.sport()-c.spent+c.credit()-c.paid()-c.bank_month(m)+c.shop.net()
         row.insert(-1,c.management(m))
         row.insert(-1,c.bank_month(m))
         c.add_bonuses(row,m)

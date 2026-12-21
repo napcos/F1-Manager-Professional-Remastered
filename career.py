@@ -1,5 +1,6 @@
 """Carriere locali, stagione 1997."""
 import weekend,partenza,treni
+import merchandising
 import native,cantieri,cash,balance,production,tecnica,prove
 from assets import read_data
 import argparse,copy,os,subprocess,tempfile,time
@@ -85,6 +86,7 @@ class Career(Offices):
 
     def snapshot(self):
         state={'cash':self.cash.snapshot(),'staff_changes':self.engineers.changes,'market':self.market.history,'renewals':self.contracts.signed,'version':VERSION,'team':self.team,'pair':self.pair,'production':self.production,'forecast':self.forecast,'date':self.season.today.isoformat(),'read_mail':sorted(self.mail.read)}
+        if self.cash.shop.orders:state['merchandising']=self.cash.shop.orders
         if self.cash.loans:state["loans"]=self.cash.loans
         state["manufacturing"]=production.snapshot(self)
         if self.builds:state['builds']=self.builds
@@ -147,6 +149,7 @@ class Career(Offices):
             self.pair=self.pairs[self.team].copy()
             cantieri.restore(self,[])
             self.cash=cash.Cash(self)
+            self.cash.shop=merchandising.Shop(self,[])
             meccanici.restore(self,None)
             self.engineers.reset(self)
             self.market=market.Market(self)
@@ -179,6 +182,7 @@ class Career(Offices):
             self.driver_deals=data.get('driver_deals',[])
             self.driver_totals=native.driver_roster(self.season.today.year,self.driver_deals)
             self.cash=cash.Cash(self,data.get("cash"),data.get("loans"))
+            self.cash.shop=merchandising.Shop(self,data.get("merchandising",[]))
             meccanici.restore(self,data.get('mechanics'))
             if 'morale' in data:
                 self.morale=native.departments(data['morale'])
@@ -278,6 +282,7 @@ class Career(Offices):
             op=native.menu_key(self.screen,scan,0,False)
             if op:return op
             return super().keyboard(scan)
+        if self.screen=='shop' and scan in (79,80):return ('shop_turn',1 if scan==79 else -1)
         if self.screen=='sponsors' and scan in (79,80):return ('turn',1 if scan==79 else -1)
         if self.screen in ('factory','home','difficulty'):
             pos=self.department if self.screen=='factory' else self.focus
@@ -301,6 +306,7 @@ class Career(Offices):
 
     def back(self):
         if self.screen=="standings":self.screen="calendar";return
+        if self.screen=='shop':self.screen='office';return
         if self.screen=="supplier":self.screen="sponsors";return
         if self.screen=="treni":self.screen=self.tyre_origin;return True
         if self.screen in partenza.SCREENS:
@@ -395,6 +401,10 @@ class Career(Offices):
         self.message=''
         prior=self.desk.dialog
         self.desk.reset()
+        if not self.editing and cmd=='shop':
+            self.screen='shop'
+            return
+        if self.screen=='shop' and cmd.startswith('shop_'):return self.cash.shop.action(self,cmd,n)
         if not self.editing and (cmd=='pilot' or self.screen=='pilot'):
             pilot.action(self,cmd,n)
             return
@@ -696,6 +706,7 @@ class Career(Offices):
             d.text(xy(x+w/2,y+h/2),title,font=italic(f),anchor='mm',fill='white',
                    stroke_width=max(1,round(u)),stroke_fill='#290a43')
             self.buttons.append((*box,(cmd,n)))
+        if self.screen=='shop':merchandising.draw(self,btn,txt,d,rect,out);return out
         if self.screen=='standings':annata.draw(self,btn,txt,d,rect);return out
         if self.screen=="supplier":forniture.draw(self,btn,txt,d,rect,out);return out
         if self.screen=='office':

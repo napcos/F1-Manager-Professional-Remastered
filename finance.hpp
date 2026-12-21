@@ -10,6 +10,21 @@ void export_finance(Disc& disc){
  check(header!=string::npos&&le(exe,header+40)==4096,"Formato LE non previsto");
  size_t page=le(exe,header+128);
  size_t data=page+(le(exe,header+le(exe,header+64)+48+12)-1)*4096;
+ // Catalogo italiano: 21 record inizializzati da F1.EXE, 4C835..4CADD.
+ size_t pos=page+0x4c835;
+ for(int i=0;i<21;i++){
+  check(exe.at(pos)==0x6a,"Catalogo merchandising");
+  int sensitivity=exe.at(pos+1);
+  pos+=2;
+  bool large=exe.at(pos)==0x68;
+  check(large || exe.at(pos)==0x6a,"Lotto merchandising");
+  int lot=large?le(exe,pos+1):int(exe.at(pos+1));
+  pos+=large?5:2;
+  check(exe.at(pos)==0x6a && exe.at(pos+2)==char(0xb9) && exe.at(pos+7)==char(0xbb) && exe.at(pos+17)==char(0xb8),"Listino merchandising");
+  cout<<"Y\t"<<name(exe,data+le(exe,pos+18),21)<<'\t'<<le(exe,pos+8)<<'\t'<<le(exe,pos+3)
+      <<'\t'<<int(exe.at(pos+1))<<'\t'<<lot<<'\t'<<sensitivity<<'\n';
+  pos+=27;
+ }
  // F1.EXE C5846 e C59D2. Categoria 6 in SPONSOR.DAT.
  auto engines=disc.get("DATA97_I/MOTOREN.DAT");
  check(engines.size()==33240,"Motori");
