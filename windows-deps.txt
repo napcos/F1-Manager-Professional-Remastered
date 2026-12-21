@@ -1,0 +1,6 @@
+9e77124b14bedaafbfb44ac26e5fb43890184db23292cebf2251b2178fad6693 https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-SDL2-2.32.10-1-any.pkg.tar.zst
+a5ca64cb03b455295facc86b09bb25519c54db9509f33883501fae5d924185d5 https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-json-c-0.18-5-any.pkg.tar.zst
+dd9fd7bb48ceb0f0f004a4b34d6ac0d9cb4fd2d15273d88780b3cda6cab0beea https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-ttf-dejavu-2.37-4-any.pkg.tar.zst
+76f238f606250c87c6beac75dccd35ee99070a13490555936abb6cb64ecce3d0 https://www.python.org/ftp/python/3.13.12/python-3.13.12-embed-amd64.zip
+00dc4e846108a382c5869e77c6ed514394bdeb3403461d25a829711041217d5b https://files.pythonhosted.org/packages/0c/88/e2eaa6cffb115b85ed7c7c87775cb8bcf0816816bc98ca8dbfa2ee33fe6e/numpy-2.3.5-cp313-cp313-win_amd64.whl
+390ede346628ccc626e5730107cde16c42d3836b89662a115a921f28440e6a3b https://files.pythonhosted.org/packages/3f/82/8a3739a5e470b3c6cbb1d21d315800d8e16bff503d1f16b03a4ec3212786/pillow-12.2.0-cp313-cp313-win_amd64.whl

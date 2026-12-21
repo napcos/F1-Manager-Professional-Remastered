@@ -130,32 +130,25 @@ Dopo la compilazione puoi avviare il gioco senza la ISO. Mantieni installati Pyt
 
 ## Compilazione per Windows x64
 
-Scegli il sistema da cui compili. Entrambi i percorsi generano `dist/windows/F1man.exe` e i file che servono per eseguirlo. La prima compilazione richiede Internet e la **ISO italiana originale**. Il comando `make windows` importa le risorse dalla ISO e scarica Python 3.13, NumPy, Pillow, SDL2, json-c e i font DejaVu per Windows. Lo script controlla gli hash SHA-256 e conserva gli archivi in `build/windows-cache/`.
+La prima compilazione richiede Internet e la **ISO italiana originale**. Entrambe le procedure generano `dist/windows/F1man.exe` insieme a Python 3.13, NumPy, Pillow, SDL2, json-c, font DejaVu e risorse di gioco. Gli script verificano gli archivi con SHA-256 e li conservano in `build/windows-cache/` per le compilazioni successive.
 
-### Da Windows con MSYS2
+### Da Windows con PowerShell
 
-1. Installa [MSYS2](https://www.msys2.org/) per Windows x64 e apri **MSYS2 UCRT64** dal menu Start.
-2. Aggiorna MSYS2 con `pacman -Syu`. Se ti chiede di chiudere il terminale, riapri **MSYS2 UCRT64** e ripeti il comando.
-3. Installa gli strumenti di compilazione nella stessa finestra.
+Servono **Windows x64**, Windows PowerShell 5.1 o PowerShell 7 e [7-Zip x64](https://www.7-zip.org/) aggiornato con supporto Zstandard. La compilazione avviene interamente con programmi Windows. Non servono WSL, MSYS2, Bash, Make, Visual Studio o un'installazione di Python.
 
-```bash
-pacman -S --needed git make mingw-w64-ucrt-x86_64-gcc curl coreutils tar zstd unzip
+1. Installa 7-Zip nella cartella predefinita. Con WinGet puoi eseguire `winget install --id 7zip.7zip --exact`.
+2. Scarica i sorgenti da GitHub con **Code → Download ZIP** ed estraili in un percorso breve, ad esempio `C:\F1man`. Se hai già clonato il repository, usa la tua copia aggiornata.
+3. Apri PowerShell nella cartella che contiene `build-windows.ps1`. Controlla lo script prima di eseguirlo. Se Windows ha contrassegnato lo script scaricato da Internet, dopo averlo verificato puoi sbloccare quel file con `Unblock-File -LiteralPath .\build-windows.ps1`.
+4. Esegui il comando seguente con il percorso della tua ISO. L'opzione `-ExecutionPolicy RemoteSigned` vale solo per il processo avviato.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build-windows.ps1 -Iso "C:\Giochi\F1_PRO.iso"
 ```
 
-Scarica il progetto. Se lo hai già, entra nella cartella che contiene il Makefile.
+Puoi omettere `-Iso` se `F1_PRO.iso` si trova accanto allo script. Se hai installato 7-Zip altrove, aggiungi ad esempio `-SevenZip "D:\Programmi\7-Zip\7z.exe"`.
 
-```bash
-git clone https://github.com/napcos/F1-Manager-Professional-Remastered.git
-cd F1-Manager-Professional-Remastered
-```
+Lo script scarica il compilatore portatile WinLibs GCC per Windows x64. Estrae le librerie Windows e i font dagli archivi UCRT64 senza installare MSYS2. Compila i lettori della ISO, importa i dati e genera `F1man.exe` e `core.dll`. Prima di sostituire la build precedente esegue il test di avvio in una cartella temporanea.
 
-Indica il percorso della ISO. In MSYS2 il file `C:\Giochi\F1_PRO.iso` si scrive `/c/Giochi/F1_PRO.iso`. Mantieni le virgolette anche se il percorso contiene spazi.
-
-```bash
-make -j3 windows ISO="/c/Giochi/F1_PRO.iso"
-```
-
-Su Windows lo script esegue automaticamente il test di avvio prima di pubblicare il risultato nella cartella di destinazione.
 
 ### Da Linux con MinGW-w64
 
@@ -205,4 +198,4 @@ Apri PowerShell nella cartella che contiene `F1man.exe`. Il primo comando esegue
 
 Puoi anche fare doppio clic su `F1man.exe`. I salvataggi si trovano normalmente in `%USERPROFILE%\.local\share\f1man`. Una nuova compilazione sostituisce la cartella generata `dist/windows`, quindi conserva altrove i file personali.
 
-**Stato della verifica** — La compilazione incrociata da Linux ha generato il launcher e la DLL x64. La compilazione nativa con MSYS2 e l'avvio su Windows restano da verificare.
+**Stato della verifica** — La compilazione incrociata da Linux ha generato il launcher e la DLL x64. La compilazione nativa con PowerShell e l'avvio su un PC Windows restano da verificare.
