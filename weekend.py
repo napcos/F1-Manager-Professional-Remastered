@@ -102,6 +102,11 @@ def restore(data):
         if len(ids)!=24:raise ValueError('Piloti duplicati')
         extra=w.get('extra',{})
         if type(extra)!=dict or set(extra)-{'1','2','4'} or ('2' in extra and '1' not in extra) or ('4' in extra and len(sessions)<2):raise ValueError('Appuntamenti')
+        if 'pit_times' in w:
+            times=w['pit_times']
+            if (len(sessions)!=3 or type(times)!=list or len(times)!=2 or
+                    any(type(v)!=list or len(v)!=3 or any(type(x)!=int or not 0<=x<=40000000 for x in v)
+                        or v[2]>v[1] for v in times)):raise ValueError('Tempi box')
         retired=w.get('retired',{})
         if type(retired)!=dict or any(k not in {str(i) for i in ids} or v not in (2000,3000) for k,v in retired.items()):raise ValueError('Ritiri GP')
         timers=w.get('elapsed',{})
@@ -408,6 +413,7 @@ def action(a,cmd,n,preview=False):
     if n in (1,2,4):w.setdefault('extra',{})[str(n)]=result
     elif 'partial' not in w:w['sessions'].append(result)
     if n==5:
+        w['pit_times']=[monitor[864:867],monitor[867:870]]
         sinistri.race_end(a,w,result,monitor,gp,partenza.seats(a))
         w['transport']=c
         a.cargo=None
@@ -498,8 +504,12 @@ def draw(a,W,H):
         if phase==3:
             res=next((r for r in sessions[2] if r[0]==driver),None)
             if res:
-                text(1026,y+85,'Migliore   '+prove.clock(res[5]/1000),18)
-                text(1026,y+120,f'Soste   {res[3]}     Box   {res[4]/1000:.2f} s',18)
+                text(1026,y+69,'Giro migliore   '+prove.clock(res[5]/1000),17)
+                text(1026,y+96,f'Soste  {res[3]}    Totale box  {res[4]/1000:.2f} s',17)
+                if res[3] and 'pit_times' in w:
+                    wait,last,best=w['pit_times'][i]
+                    text(1026,y+123,f'Ultima {last/1000:.2f} s   Migliore {best/1000:.2f} s',16,width=315)
+                    text(1026,y+150,f'Attesa piazzola   {wait/1000:.2f} s',16,gold if wait else 'white')
     if phase<3 and a.cargo and a.cargo['away']:
         if view in (0,1,2,4) and stage(w)==view+1 and elapsed(w,view)<LIMITS[view] and view not in a.cargo.get('skip',[]):
             btn(1020,589,158,52,'Gomme','tyres')

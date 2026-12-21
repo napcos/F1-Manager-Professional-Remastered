@@ -505,6 +505,8 @@ extern "C" int weekend351(const char* data,int n,int gp,int fase,unsigned seed,
      p.riserva=((p.riserva+9999)/10000)*10000;
      p.treno=rack[20];
      x.boxGestito.emplace(SquadraBox{rack[24],rack[25]},p.riserva/10000,rack[23]);
+     x.boxGestito->compagno=rows[(1-i)*stride+1]+1;
+     x.boxGestito->guida=i+1;
      for(int j=1;j<=10;j++)x.boxGestito->treni[j]={rack[j-1],rack[9+j],0,j==10};
     }
     for(int j=1;j<=stops;j++){
@@ -532,7 +534,15 @@ extern "C" int weekend351(const char* data,int n,int gp,int fase,unsigned seed,
    auto& a=corsa.stato().leggi(r.id);auto& x=corsa.dati(r.id);
    if(monitor&&x.rischio)monitor[882+r.id-1]=x.rischio->ritiro;
    if(x.boxGestito&&tyres){
-    int* rack=tyres+(r.id==rows[1]+1?0:26);
+    int pilota=r.id==rows[1]+1?0:1;
+    int* rack=tyres+26*pilota;
+    if(monitor){
+     // In gara gli intervalli delle prove sono liberi. Esporta millisecondi.
+     auto tempiBox=monitor+864+3*pilota;
+     tempiBox[0]=10*x.boxGestito->attesaTotale;
+     tempiBox[1]=10*x.boxGestito->ultimo;
+     tempiBox[2]=10*x.boxGestito->migliore;
+    }
     for(int j=1;j<=10;j++)rack[9+j]=x.boxGestito->treni[j].condizione;
     rack[9+a.piano.treno]=x.gomme.condizione;
     rack[23]=x.boxGestito->bagnato;

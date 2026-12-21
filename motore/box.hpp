@@ -27,6 +27,8 @@ struct SquadraBox {
  }
 };
 struct BoxGestito {
+ // La coda incide sul tempo fermo, non sul record del servizio.
+ int compagno=0,guida=0,attesaTotale=0;
  SquadraBox squadra;
  int capacita=0,bagnato=1,ultimo=0,migliore=0,erogato=0;
  array<Treno,11> treni{};

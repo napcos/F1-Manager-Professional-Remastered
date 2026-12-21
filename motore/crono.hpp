@@ -273,8 +273,15 @@ public:
    else gara.avanza(id,metri);
   }
   for(int id:ids)verificaEvento(id);
-  sort(eventi.begin(),eventi.begin()+quanti,[](auto a,auto b){
-   return tie(a.istante,a.id)<tie(b.istante,b.id);
+  sort(eventi.begin(),eventi.begin()+quanti,[&](auto a,auto b){
+   if(a.istante!=b.istante)return a.istante<b.istante;
+   // A parità di ingresso in piazzola la prima guida ha la precedenza.
+   auto priorita=[&](int id){
+    const auto& x=autoD.at(id);
+    const auto& v=gara.leggi(id);
+    return x.boxGestito&&v.piano.coda.front().giro==v.giro+1?x.boxGestito->guida:0;
+   };
+   return make_pair(priorita(a.id),a.id)<make_pair(priorita(b.id),b.id);
   });
   for(int i=0;i<quanti&&!gara.finita();i++){
    auto e=eventi[i];auto& x=autoD.at(e.id);auto& a=gara.leggi(e.id);

@@ -85,7 +85,11 @@ public:
  }
  void sostaGestita(int id,BoxGestito& box,Treno& g,bool piove,Sequenza& s){
   auto& a=attiva(id);if(a.box||a.giro<1)throw std::logic_error("Ingresso box");
-  a.box=box.servizio(a.piano,g,a.giro,piove,s);
+  // Il compagno potrebbe non aver superato il 107% o essersi ritirato.
+  auto altro=autoGP.find(box.compagno);
+  int coda=altro!=autoGP.end()&&altro->second.attiva()?altro->second.box:0;
+  a.box=coda+box.servizio(a.piano,g,a.giro,piove,s);
+  box.attesaTotale+=coda;
  }
  int entra(int id,int meteo,Sequenza& s){
   auto& a=attiva(id);

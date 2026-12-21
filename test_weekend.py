@@ -35,6 +35,30 @@ with tempfile.TemporaryDirectory() as tmp:
             if i:a.action('calendar',0)
             a.action('gp_run',i)
         if not gp:
+            # Equipara profili e assetti per provocare due soste sovrapposte.
+            import native,copy
+            w=weekend.entry(a,gp)
+            rows=copy.deepcopy(w['rows'])
+            rows[1][2:]=rows[0][2:]
+            rows[0][17]=rows[1][17]=1
+            data=bytearray(a.lap_data)
+            i,j=[len(data)-19*1212-59*568+r[1]*568 for r in rows[:2]]
+            data[j:j+568]=data[i:i+568]
+            trials=[]
+            for staff in ([5,16],[3,13]):
+                monitor=[0]*882
+                monitor[880:]=[100,100]
+                rack=[2]*9+[5]+[100]*10+[1,2,3,2]+staff
+                result=native.weekend(bytes(data),gp,2,42,rows,[rack[:],rack[:]],monitor=monitor)
+                times=monitor[864:870]
+                assert min(times[::3])==0<max(times[::3])
+                for k,car in enumerate(rows[:2]):
+                    wait,last,best=times[3*k:3*k+3]
+                    total=next(r[4] for r in result if r[0]==car[1])
+                    assert last==best and total==last+wait
+                trials.append(times)
+            assert sum(trials[1][::3])-sum(trials[0][::3])==5000
+            assert all(trials[1][j]-trials[0][j]==5000 for j in (1,4))
             click('gp_view',3)
             click('gp_stop',0)
             click('gp_stop',1)
@@ -46,6 +70,13 @@ with tempfile.TemporaryDirectory() as tmp:
         if not gp:click('gp_run',5)
         else:a.action('gp_run',5)
         practice,grid,result=w['sessions']
+        for i,(wait,last,best) in enumerate(w['pit_times']):
+            r=next((x for x in result if x[0]==w['rows'][i][1]),None)
+            if not r or not r[3]:
+                assert wait==last==best==0
+            elif str(r[0]) not in w.get('retired',{}):
+                assert 0<best<=last<=r[4]-wait
+                if r[3]==1:assert best==last==r[4]-wait
         assert len(practice)==len(grid)==24 and len(result)>=15
         assert grid==sorted(grid,key=lambda r:r[1])
         assert result[0][2]==a.tracks[gp][0],(gp,result[0],a.tracks[gp])
@@ -65,7 +96,7 @@ with tempfile.TemporaryDirectory() as tmp:
         a.action('calendar',0)
         a.action('advance',3)
     reload()
-    assert len(a.weekends)==17
+    assert len(a.weekends)==17 and all('pit_times' in w for w in a.weekends.values())
     assert any(w.get('retired') for w in a.weekends.values())
     assert a.usage
     click('weekend',0)
