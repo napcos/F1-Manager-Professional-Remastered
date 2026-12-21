@@ -6,24 +6,24 @@ Il progetto combina C++17 e Python 3. Durante la compilazione importa i dati e l
 
 ## Stato del progetto · 0.3.51
 
-Il completamento complessivo è stimato al **45%** rispetto all’obiettivo della versione 1.0. La stima tiene conto delle funzioni giocabili, della loro integrazione nella carriera e della fedeltà all’originale.
+Il completamento complessivo è stimato al **47,5%** rispetto all’obiettivo della versione 1.0. La stima tiene conto delle funzioni giocabili, della loro integrazione nella carriera e della fedeltà all’originale.
 
 | Area | Completamento stimato | Cosa resta da fare |
 |---|---:|---|
 | Compilazione e importazione dalla ISO | 90% | Verificare la build su Windows e sulle distribuzioni Linux elencate sotto. |
 | Carriera, calendario e salvataggi | 80% | Completare l’archivio storico e verificare gli spareggi in campionato. |
-| Piloti, ingegneri e meccanici | 70% | Verificare il contributo dei collaudatori allo sviluppo e verificare la progressione dei meccanici. |
-| Sviluppo, fabbrica e magazzino | 70% | Verificare le caratteristiche dei singoli pezzi di serie e i costi della galleria. |
-| Weekend di gara e simulazione in pista | 60% | Integrare la telemetria, ampliare gli ordini in gara e verificare i guasti. |
+| Piloti, ingegneri e meccanici | 70% | Verificare il contributo dei collaudatori allo sviluppo e la progressione dei meccanici. |
+| Sviluppo, fabbrica e magazzino | 80% | Verificare le caratteristiche dei singoli pezzi di serie e i costi della galleria. |
+| Weekend di gara e simulazione in pista | 65% | Integrare la telemetria, ampliare gli ordini in gara e verificare i guasti. |
 | Interfaccia widescreen e uffici | 50% | Completare i menu, le aree interattive e gli sfondi. |
-| Economia, sponsor e fornitori | 40% | Integrare prestiti, merchandising e costi delle forniture. |
-| Intelligenza artificiale delle scuderie | 40% | Collegare lo sviluppo tecnico dei rivali a bilanci e strategie pluriennali. |
+| Economia, sponsor e fornitori | 45% | Integrare prestiti, merchandising e costi delle forniture. |
+| Intelligenza artificiale delle scuderie | 50% | Adattare i progetti dei rivali ai nuovi regolamenti e collegare lo sviluppo ai bilanci pluriennali. |
 | Migrazione a C++ | 40% | Trasferire le funzioni ancora in Python ed eliminare la dipendenza dall’interprete. |
 | Grafica 3D | 0% | Realizzare la visualizzazione di componenti, vetture, circuiti e box. |
 | Audio e musica | 0% | Integrare effetti sonori e colonna sonora. |
 | Multigiocatore ed editor | 0% | Implementare entrambe le modalità. |
 
-La percentuale complessiva è la media semplice delle 12 stime, con lo stesso peso per ogni area. I valori sono indicativi e non misurano il tempo di sviluppo residuo o la percentuale di test superati.
+La percentuale complessiva è la media semplice delle 12 stime, con lo stesso peso per ogni area. Le stime vengono riesaminate a ogni commit. I valori sono indicativi e non misurano il tempo di sviluppo residuo o la percentuale di test superati.
 
 Per generare un eseguibile Windows da Windows o da Linux, segui la [guida per Windows x64](#compilazione-per-windows-x64).
 
