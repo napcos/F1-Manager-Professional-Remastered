@@ -43,19 +43,21 @@ def development(a,i):
     u=latest(a,i)
     k=eligible(a,u.lotto) if u else None
     points,used=a.research.get(k,(0,0))
-    upgrade=None
-    if k:
-        source=a.specs[u.lotto][3]
-        if a.designs[i][1]<=source[1] and a.dimensions[i]==a.lots[u.lotto]:
-            upgrade=native.develop(points,used,source[2],engineer(a,0))
-    return k,points,used,upgrade
+    result=None
+    if k and a.dimensions[i]==a.lots[u.lotto] and a.designs[i][1]<=a.specs[u.lotto][3][1]:
+        axes=a.lot_axes[u.lotto].copy()
+        # Trasferimento dalla scala relativa della 0.3.49.
+        if len(axes)==2:axes=[96+axes[0],96+axes[1],80,80]
+        axes[2]=max(0,axes[2]-round(1.6*a.drag.get(k,0)))
+        result=native.evolve(i,axes,engineer(a,0),points,used,a.priority[i],a.quota[i])
+    return k,points,used,result
 
 def upgrade(a,i):
     k,points,used,result=development(a,i)
     if not result:return
-    own,rev,_=a.specs[latest(a,i).lotto][3]
-    if not begin_design(a,i,[own,rev+1,result[1]]):return
-    a.research[k]=[points,result[0]]
+    own,rev,grade=a.specs[latest(a,i).lotto][3]
+    if not begin_design(a,i,[own,rev+1,min(5,grade+1)],result):return
+    a.research[k]=[points,result[1]]
     a.store()
 
 def pilots(a):
@@ -101,9 +103,10 @@ def parts(a,car=None):
                 material,_,quality,(_,rev,_)=spec
                 score=min(15,2*quality+min(4,rev)+material-3)
                 # I cinque bit bassi conservano il punteggio storico nei dati GP.
-                score+=32*a.drag.get(project(a,unit.lotto),0)
-                x,y=a.lot_axes[unit.lotto]
-                score+=1024*(x+65*y)
+                drag=a.drag.get(project(a,unit.lotto),0)
+                axes=a.lot_axes[unit.lotto]
+                if len(axes)==4:score=native.profile_code(axes,score,drag)
+                else:score+=32*drag+1024*(axes[0]+65*axes[1])
         values.append(score)
     return values
 
@@ -219,7 +222,7 @@ def wind_session(a):
         k=eligible(a,units[uid-1].lotto)
         if not k:continue
         previous=a.drag.get(k,0)
-        value=native.drag_reduction(scores[i]%32,previous,correction)
+        value=native.wind_limit(scores[i],previous,correction)
         if value>previous:
             a.drag[k]=value
             changed+=1

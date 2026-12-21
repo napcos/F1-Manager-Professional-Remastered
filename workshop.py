@@ -89,7 +89,7 @@ def draw(skin,a,W,H):
         source=source_spec(a,a.part)
         ready=source and a.designs[a.part][1]>source[3][1]
         editable=source and not due and not ready and days
-        base=production.origin_axes(a,a.part) if editable else a.design_axes[a.part]
+        base=production.origin_axes(a,a.part) if editable else production.offsets(a.design_axes[a.part])
         for axis,label in enumerate(('Parametro A','Parametro B')):
             y=351+42*axis
             v=base[axis]+(a.draft[a.part][axis] if editable else 0)
@@ -115,32 +115,49 @@ def draw(skin,a,W,H):
                 else:btn(688,488,252,54,'Avvia revisione','revision')
         btn(509,570,406,56,'Pianifica produzione','department',1)
         text(1000,167,'REPARTO',25,gold)
-        people(1 if k==1 else 0,1000,230)
         import prove
-        key,points,used,upgrade=prove.development(a,a.part)
-        cost=prove.native.design_cost(prove.engineer(a,0))
-        text(1000,497,'ESPERIENZA PROGETTO',17,gold)
-        text(1000,537,f'{points}/160  •  Disponibili {points-used}' if key else 'Nessun progetto conforme',21)
-        if upgrade and not due and price<=a.cash.balance:btn(1000,568,344,54,f'Livello {upgrade[1]} • {upgrade[0]-used} pt • {days} gg','develop')
-        elif key:
-            reason=f'Servono {cost} punti disponibili' if cost else 'Assegna un progettista'
-            if due:reason='Disegno in corso'
-            elif upgrade and price>a.cash.balance:reason='Fondi insufficienti'
-            elif a.designs[a.part][1]>source_spec(a,a.part)[3][1]:reason='Nuova revisione da produrre'
-            elif source_spec(a,a.part)[3][2]==5:reason='Livello massimo'
-            elif cost and points-used>=cost:reason='Verifica le misure del progetto'
-            text(1000,594,reason,18,gold,width=346)
+        i=a.part
+        btn(1000,193,344,44,staff[0][2] or 'Assegna progettista','engineers',0)
+        text(1000,263,f'Meccanici {staff[0][0]}   •   Personale al mese {money((staff[0][1]+staff[0][3])//12)}',17,width=344)
+        key,points,used,upgrade=prove.development(a,i)
+        text(1000,308,'EVOLUZIONE DA COLLAUDO',19,gold)
+        text(1000,341,f'{points}/160  •  Disponibili {points-used}' if key else 'Nessun progetto conforme',19)
+        if key and not due and not ready:
+            modes=('Peso','A','B','Peso + A + B','Peso + A','A + B','Peso + B')
+            btn(1000,365,344,44,'Priorità • '+modes[a.priority[i]-1],'priority')
+            text(1000,439,f'Quota {round(a.quota[i]*100/109) or 100}%',17,width=111)
+            d.rectangle(box(1122,433,220,12),fill='#17151c',outline='#aaa')
+            d.rectangle(box(1122+2*a.quota[i],427,3,24),fill=gold)
+            for pos in range(110):
+                a.buttons.append((*box(1122+2*pos,421,2,36),('quota',pos)))
+            if upgrade:
+                axes,new_used,spent,old,new=upgrade
+                duration,fee=production.design_quote(a,i,spent)
+                text(1000,487,f'Peso progetto   {old} → {new} g',20,gold,width=344)
+                text(1000,523,f'{spent} pt   •   {duration} giorni   •   {money(fee)}',19,width=344)
+                if fee<=a.cash.balance:btn(1000,559,344,53,'Avvia evoluzione','develop')
+                else:text(1000,589,'Fondi insufficienti',19,gold)
+            else:
+                reason='Servono 30 punti disponibili'
+                if not days:reason='Assegna un progettista'
+                elif a.dimensions[i]!=a.lots[production.latest(a,i).lotto]:reason='Verifica le misure del progetto'
+                elif points-used>=30 or points==160:reason='Cambia priorità o quota'
+                text(1000,503,reason,18,gold,width=345)
+        elif key:text(1000,409,'Disegno in corso' if due else 'Nuova revisione da produrre',18,gold)
     else:
         for i,name in enumerate(('Vettura 1','Vettura 2','Muletto')):
             btn(76,150+i*80,316,61,name,'vehicle',i,a.vehicle==i)
         text(430,144,'COMPONENTE',18,gold)
-        text(666,144,'MONTATO',18,gold)
+        import prove
+        scores=prove.parts(a,a.vehicle)
+        text(637,144,'MONTATO / PESO',17,gold)
         text(803,144,'MAGAZZINO   /   CLIC PER SCORRERE',17,gold)
         for i,name in enumerate(PARTS):
             y=170+i*51
-            text(430,y+21,name,20,width=220)
+            text(430,y+21,name,20,width=200)
             uid=a.fitted[a.vehicle][i]
-            text(666,y+21,f'#{uid:03d}' if uid else 'Serie',20,gold if uid else 'white')
+            mounted=f'#{uid:03d}  {prove.native.part_mass(i,scores[i])} g' if uid else 'Serie'
+            text(637,y+21,mounted,18,gold if uid else 'white',width=145)
             unit=production.selected(a,i)
             if unit:
                 spec=a.specs[unit.lotto]

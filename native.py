@@ -344,7 +344,7 @@ def staff_range(kind,count):
     return out[:]
 
 _overhead=bind('gestione348',I,P,I)
-_department=bind('reparto349',I,S,I,I,I,I,P,I,I,P)
+_department=bind('reparto350',I,S,I,I,I,I,P,I,I,I,P)
 def overhead(counts,investments):
     if len(counts)!=5:raise ValueError('Strutture')
     cost=_overhead((I*5)(*counts),investments)
@@ -354,11 +354,28 @@ def overhead(counts,investments):
 def department_work(tables,slot,level,sites,crew):
     return design_quote(tables,slot,level,sites,crew,0,0)[0]
 
-def design_quote(tables,slot,level,sites,crew,x,y):
+def design_quote(tables,slot,level,sites,crew,x,y,single=False):
     if len(crew)!=5:raise ValueError('Organico')
     cost=I()
-    v=_department(tables,len(tables),slot,level,sites,(I*5)(*crew),x,y,c.byref(cost))
+    v=_department(tables,len(tables),slot,level,sites,(I*5)(*crew),x,y,int(single),c.byref(cost))
     if v<0:raise ValueError('Parametri reparto')
     return v,cost.value
 
 drag_reduction=bind('resistenza348',I,I,I,I)
+
+_evolve=bind('evolve350',I,I,P,I,I,I,I,I,P)
+_profile=bind('profile_code350',I,P,I,I)
+part_mass=bind('mass350',I,I,I)
+wind_limit=bind('wind_limit350',I,I,I,I)
+
+def evolve(index,axes,level,points,used,priority,quota):
+    out=(I*8)()
+    if len(axes)!=4:raise ValueError('Assi progetto')
+    if _evolve(index,(I*4)(*axes),level,points,used,priority,quota,out):
+        return out[:4],*out[4:]
+
+def profile_code(axes,q,drag):
+    if len(axes)!=4:raise ValueError('Assi progetto')
+    code=_profile((I*4)(*axes),q,drag)
+    if not code:raise ValueError('Profilo progetto')
+    return code

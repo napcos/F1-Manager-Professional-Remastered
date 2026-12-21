@@ -41,7 +41,7 @@ class Cash:
         if type(self.drawings)!=list:raise ValueError('Progettazione')
         for stamp,cost in self.drawings:
             day=date.fromisoformat(stamp)
-            if day.year!=self.year or day>a.season.today or type(cost)!=int or not 0<cost<=1500000:
+            if day.year!=self.year or day>a.season.today or type(cost)!=int or not 0<cost<=2550000:
                 raise ValueError('Spesa progetto')
         self.initial=a.history[-1]['balance'] if a.history else a.eco.initial
         self.rows=[]

@@ -106,12 +106,76 @@ extern "C" int tecnica323(const char* dati,int n,unsigned seme,int mesi,int team
 }
 
 namespace officina {
+// I GP salvano un intero per parte. I valori da -10 in su sono le vecchie
+// specifiche. Le nuove conservano tre indici, il cursore massa e la qualità.
+static constexpr int offset350=100;
+static constexpr int range350=101*101*101*81*16;
+static constexpr int types350[]={2,3,14,16,15,11,13,12,6};
+
+static Versioni::Assi profile350(const int* axes){
+ check(axes,"Progetto mancante");
+ Versioni::Assi v{axes[0],axes[1],axes[2],axes[3]};
+ for(int i=0;i<4;i++)check(v[i]>=0&&v[i]<=(i==3?80:160),"Profilo");
+ return v;
+}
+
+extern "C" int evolve350(int index,const int* axes,int level,int points,int used,
+                         int priority,int quota,int* out) noexcept {
+ try {
+  if(index<0||index>=9||!out||used>points)return 0;
+  auto base=profile350(axes);
+  int type=types350[index];
+  auto r=Versioni::genera(base,type,level,points,used,priority,quota,160,160);
+  if(!r.nuova)return 0;
+  std::copy(r.assi.begin(),r.assi.end(),out);
+  out[4]=r.usati;out[5]=r.costo;
+  out[6]=Versioni::massa(type,base[3]);
+  out[7]=Versioni::massa(type,r.assi[3]);
+  return 1;
+ }catch(...){return 0;}
+}
+
+extern "C" int profile_code350(const int* axes,int q,int drag) noexcept {
+ try {
+  auto v=profile350(axes);
+  if(q<0||q>15||drag<0||drag>20)return 0;
+  auto p=Versioni::parametri(v,2200);
+  int a=std::min(100,p.p50+q),b=std::min(100,p.p5c+q);
+  int d=std::max(0,p.p58-q);
+  d=std::min(d,std::max(a/2,d-drag));
+  return -offset350-((((a*101+b)*101+d)*81+v[3])*16+q);
+ }catch(...){return 0;}
+}
+
+static Elemento decode350(int code,int type){
+ check(code<=-offset350&&code>-offset350-range350,"Codice progetto");
+ int n=-code-offset350,q=n%16;n/=16;
+ int weight=n%81;n/=81;
+ int drag=n%101;n/=101;
+ return {Versioni::massa(type,weight)-35*q,{n/101,drag,n%101,2200}};
+}
+
+extern "C" int mass350(int index,int code) noexcept {
+ if(index<0||index>=9)return -1;
+ try {
+  int type=types350[index];
+  if(code<=-offset350)return decode350(code,type).grammi;
+  return Versioni::massa(type,80)-35*(code%32);
+ }catch(...){return -1;}
+}
+
 static auto componenti346(const int* bonus){
   DatiAuto autoTest;autoTest.regolazione=12;
   int delta=0,i=0;
   for(int tipo:{2,3,14,16,15,11,13,12,6}){
    // Nei vecchi salvataggi il punteggio era compreso fra -10 e 15.
    int code=bonus[i++];
+   if(code<=-offset350){
+    auto part=decode350(code,tipo);
+    autoTest.parti[tipo]=part;
+    delta+=part.grammi-Versioni::massa(tipo,80);
+    continue;
+   }
    int axes=code/1024;
    code%=1024;
    int x=axes%65,y=axes/65;
@@ -121,7 +185,7 @@ static auto componenti346(const int* bonus){
    // La base storica rimane approssimata. Un passo vale 100/160.
    int first=std::min(100,60+q+x*100/160);
    int second=std::min(100,60+q+y*100/160);
-   autoTest.parti[tipo]=Elemento{1000-35*q,{first,drag?std::min(50-q,std::max(first/2,50-q-drag)):50-q,second,2200}};
+   autoTest.parti[tipo]=Elemento{Versioni::massa(tipo,80)-35*q,{first,drag?std::min(50-q,std::max(first/2,50-q-drag)):50-q,second,2200}};
    delta-=35*q;
   }
   return std::make_pair(autoTest,delta);
@@ -695,7 +759,7 @@ extern "C" int gestione348(const int* counts,int investments) noexcept {
 }
 
 // C7C2F: produttività in funzione di sedi attive e meccanici nelle cinque fasce.
-extern "C" int reparto349(const char* tables,int size,int slot,int level,int sites,const int* crew,int x,int y,int* cost) noexcept {
+extern "C" int reparto350(const char* tables,int size,int slot,int level,int sites,const int* crew,int x,int y,int single,int* cost) noexcept {
  using namespace officina;
  if(!crew||sites<0||sites>24||slot<0||slot>9||level<1||level>5)return -1;
  int n=0,skill=0;
@@ -709,7 +773,7 @@ extern "C" int reparto349(const char* tables,int size,int slot,int level,int sit
   float penalty=ratio<3?3-ratio:ratio>6?(ratio-6)/6:1;
   return std::max(0,3-int(std::round(penalty)));
  }
- if(!tables||size!=960||!cost||x<0||x>64||y<0||y>64)return -1;
+ if(!tables||size!=960||!cost||x<0||x>(single?160:64)||y<0||y>64)return -1;
  try {
   float factor=ratio<2?3-ratio:ratio>6?1+(ratio-6)*.3:1-(ratio-2)*.125;
   factor*=1-((n?float(skill)/n:0)-1)*.1;
@@ -717,7 +781,7 @@ extern "C" int reparto349(const char* tables,int size,int slot,int level,int sit
   b.replace(0x1ee600+0xd348,72,tables+672,72);
   b.replace(0x1ee600+0xcc84,216,tables+744,216);
   // 59D0D e 59D9F: differenze dei cursori CE94 e CE98 dalla base.
-  auto quote=Disegno::preventivo(b,slot,level,factor,x,y);
+  auto quote=Disegno::preventivo(b,slot,level,factor,x,y,single!=0);
   *cost=quote.costo;
   return std::max(1,quote.giorni);
  }catch(...){return -1;}
@@ -729,4 +793,17 @@ extern "C" int resistenza348(int score,int previous,int gain) noexcept {
  if(score<0||score>15||previous<0||previous>20||gain<0||gain>3)return -1;
  int next=previous+gain;
  return 50-score-next>=(60+score)/2?next:previous;
+}
+
+extern "C" int wind_limit350(int code,int previous,int gain) noexcept {
+ using namespace officina;
+ try {
+  if(previous<0||previous>20||gain<0||gain>3||previous+gain>20)return previous;
+  if(code<=-offset350){
+   auto p=decode350(code,2).progetto;
+   return p.p58-gain>=p.p50/2?previous+gain:previous;
+  }
+  int q=code%32,x=(code/1024)%65;
+  return 50-q-previous-gain>=std::min(100,60+q+x*100/160)/2?previous+gain:previous;
+ }catch(...){return previous;}
 }

@@ -14,10 +14,13 @@ def setup(a,settings=None):
     a.fitted=[[0]*9 for _ in range(3)]
     a.selection={}
     a.draft=[[0,0] for _ in PARTS]
+    a.priority=[2]*9
+    a.quota=[109]*9
     def axes(name,count):
         rows=(settings or {}).get(name,[[0,0] for _ in range(count)])
         if type(rows)!=list or len(rows)!=count or any(
-                type(r)!=list or len(r)!=2 or any(type(v)!=int or not 0<=v<=64 for v in r)
+                type(r)!=list or len(r) not in (2,4) or any(type(v)!=int or not 0<=v<=limit
+                    for v,limit in zip(r,(64,64) if len(r)==2 else (160,160,160,80)))
                 for r in rows):raise ValueError('Parametri progetto')
         return rows
     a.design_axes=axes('design_axes',9)
@@ -173,22 +176,32 @@ def pending(a,i):
 
 def origin_axes(a,i):
     u=latest(a,i)
-    return a.lot_axes[u.lotto] if u else [0,0]
+    return offsets(a.lot_axes[u.lotto]) if u else [0,0]
 
-def design_quote(a,i):
+def offsets(axes):
+    return axes if len(axes)==2 else [max(0,v-96) for v in axes[:2]]
+
+def design_quote(a,i,points=None):
     head=a.engineers.heads[0]
     if head is None:return 0,0
+    x,y=a.draft[i] if points is None else (points,0)
     return native.design_quote(a.tables,SLOTS[i],a.engineers.people[head].rating,
-                               a.facilities[0],[r[0] for r in a.crew[:5]],*a.draft[i])
+                               a.facilities[0],[r[0] for r in a.crew[:5]],x,y,points is not None)
 
 def design_days(a,i):
     return design_quote(a,i)[0]
 
-def begin_design(a,i,design):
-    days,cost=design_quote(a,i)
+def begin_design(a,i,design,proposal=None):
+    days,cost=design_quote(a,i,proposal[2] if proposal else None)
     if pending(a,i) or not days or days>(date.max-a.season.today).days:return False
-    axes=[v+d for v,d in zip(origin_axes(a,i),a.draft[i])]
-    if max(axes)>64 or cost>a.cash.balance:return False
+    if cost>a.cash.balance:return False
+    if proposal:
+        axes=proposal[0]
+    else:
+        u=latest(a,i)
+        axes=a.lot_axes[u.lotto].copy() if u else [0,0]
+        for j,d in enumerate(a.draft[i]):axes[j]+=d
+        if max(axes)>(64 if len(axes)==2 else 160):return False
     a.cash.drawings.append([a.season.today.isoformat(),cost])
     a.design_axes[i]=axes
     a.draft[i]=[0,0]

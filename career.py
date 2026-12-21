@@ -564,6 +564,10 @@ class Career(Offices):
             if not production.pending(self,i):
                 axis,value=divmod(n,65)
                 self.draft[i][axis]=min(value,64-production.origin_axes(self,i)[axis])
+        elif cmd in ('priority','quota') and self.screen=='factory' and self.department==2:
+            i=self.part
+            if cmd=='priority':self.priority[i]=self.priority[i]%7+1
+            elif 0<=n<=109:self.quota[i]=n
         elif cmd=='develop' and self.screen=='factory' and self.department==2:
             prove.upgrade(self,self.part)
         elif cmd=='revision' and self.screen=='factory' and self.department==2:
