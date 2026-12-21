@@ -301,7 +301,8 @@ class Career(Offices):
             self.crew_edit=None
             return True
         if self.screen=='engineers':
-            if self.engineers.offer is not None:self.engineers.offer=None
+            if isinstance(self.engineers.offer,list) and self.engineers.request:self.engineers.request=False
+            elif self.engineers.offer is not None:self.engineers.offer=None
             elif self.engineers.target is not None:self.engineers.target=None
             else:self.screen=self.engineers.origin
             return True
@@ -434,7 +435,9 @@ class Career(Offices):
             self.engineers.action(self,cmd,n)
             return
         if not self.editing and cmd=='engineers':
+            from_morale=self.screen=='staff' and self.crew_edit=='morale'
             self.engineers.open(self,n)
+            if from_morale:self.engineers.action(self,'tech_open',0)
             return
         if not self.editing and self.screen=='market':
             self.market.action(self,cmd,n)

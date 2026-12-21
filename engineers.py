@@ -176,7 +176,8 @@ def draw(a,btn,txt,d,rect,out):
     job=DEPTS[e.heads.index(i)] if i in e.heads else 'Senza reparto' if own or not p.role else DEPTS[p.role-1]
     txt(651,233,p.name,32,gold,510)
     txt(1340,233,f'{p.age} anni',21,anchor='rm')
-    txt(651,281,ROLES[p.role]+'   /   '+(a.teams[p.team-1] if p.team else 'Libero'),21,width=675)
+    if e.book[i][6]:txt(1340,281,str(e.book[i][6])+'% quote',16,gold,115,'rm')
+    txt(651,281,ROLES[p.role]+'   /   '+(a.teams[p.team-1] if p.team else 'Libero'),21,width=555 if e.book[i][6] else 675)
     for k,(key,val) in enumerate([('Qualifica',str(p.rating)+' / 5'),('Esperienza',str(p.experience)+' anni'),('In Formula 1',str(p.f1)+' anni'),
                                   ('Stipendio annuo',money(p.annual)),('Quota mensile',money(p.annual//12)),('Mesi residui',f'{p.months} mesi' if p.team else 'Libero')]):
         x=651+350*(k//3)

@@ -95,3 +95,73 @@ extern "C" int media341(int oldCount,int oldPay,int hired,int offer){
     float mean=float(1LL*oldCount*oldPay+1LL*hired*offer)/(oldCount+hired);
     return int(mean+.5);
 }
+
+// F1.EXE 729AF, 73881 e 73E04. Il valore della proposta e quello
+// del contratto in corso usano i livelli delle rispettive scuderie.
+namespace {
+using Importo=long long;
+Importo pacchetto(int livello,int paga,int punto,int titolo,int quote){
+    float peso=float(livello*.025);
+    return paga+16LL*std::max(0,livello-4)*punto+Importo(titolo*(long double)peso)
+           +80000LL*livello*quote;
+}
+}
+// Stato: salario, punto, titolo, stagioni, quote, quattro soglie,
+// ultima proposta, reazione, valore corrente, salario di partenza.
+extern "C" int trattativa343(Importo* s,const int* p,int azione,unsigned seed){
+    if(!s||!p)return 0;
+    const auto [livello,origine,qualifica,esperienza,tratto,eta]=
+        std::array<int,6>{p[0],p[1],p[2],p[3],p[4],p[5]};
+    if(azione==0){
+        auto richiesta=pacchetto(origine,s[0],s[1],s[2],s[4]);
+        auto scala=[&](double k){richiesta=Importo(richiesta*k);};
+        if(qualifica==5)scala(1.1);
+        if(esperienza>10)scala(1.1);
+        if(!esperienza)scala(.85);
+        if(tratto==1)scala(1.15);
+        if(tratto==2)scala(1.05);
+        if(tratto==4)scala(.95);
+        if(tratto==5)scala(.85);
+        for(int soglia:{60,55,50})if(eta>soglia)scala(.9);
+        int divario=origine-livello;
+        if(divario>3)scala(divario>5?1.3:divario==5?1.2:1.1);
+        if(s[5]>0&&richiesta>s[5]){
+            seed=seed*1103515245u+12345u;
+            int tiro=std::min(20u,((seed>>16)&32767)*21/32767);
+            richiesta=s[5]*(90+tiro)/100;
+        }
+        s[5]=richiesta;s[6]=richiesta*9/10;s[7]=richiesta*8/10;
+        s[8]=s[9]=richiesta*7/10;s[12]=s[0];
+    }else if(s[10]==1||s[10]==5)return 0;
+    else if(azione>=-5&&azione<=5){
+        int k=std::abs(azione)-1;
+        constexpr Importo passi[]={10000,500,10000,1,1};
+        constexpr Importo limiti[]={90000000,10000000,90000000,4,9};
+        s[k]=std::clamp(s[k]+(azione>0?1:-1)*passi[k],k==3?1LL:0LL,limiti[k]);
+    }else if(azione!=6)return 0;
+    auto valore=s[11]=pacchetto(livello,s[0],s[1],s[2],s[4]);
+    s[10]=0;
+    if(azione!=6)return 1;
+    auto &a=s[5],&b=s[6],&c=s[7],&d=s[8];
+    Importo passo=a/20;
+    if((s[0]<d&&10*s[0]<7*s[12])||valore<=s[9])s[10]=5;
+    else if(valore>=a)s[10]=1;
+    else if(valore>=b){
+        a+=passo;b+=passo/2;c+=passo/2;d+=passo;s[10]=2;
+    }else if(valore>=c){
+        b+=passo/2;c+=passo;a-=passo/2;d+=passo;s[10]=3;
+    }else if(valore>=d){
+        b-=passo/2;d+=passo;s[10]=4;
+    }else s[10]=5;
+    if(s[10]==3)c=std::min(b,c);
+    b=std::max(b,c);a=std::max(a,b);d=std::min(d,c);
+    s[9]=valore;
+    return 1;
+}
+
+// 7682B, 71C0F e 33671. La prima riapertura è dopo due cambi di mese.
+// Usiamo il mese assoluto per evitare doppi decrementi al caricamento.
+extern "C" int attesa343(int anno,int mese,int riapertura){
+    int oggi=anno*12+mese-1;
+    return riapertura<0?oggi+2:std::max(0,riapertura-oggi);
+}

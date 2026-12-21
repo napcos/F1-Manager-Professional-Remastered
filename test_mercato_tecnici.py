@@ -37,17 +37,25 @@ with tempfile.TemporaryDirectory() as t:
     a.action('eng_filter',1)
     a.action('eng_pick',i)
     click('tech_open')
-    click('tech_adjust',-1)
+    before=e.offer.copy()
+    click('tech_info')
+    click('tech_info')
+    assert e.offer==before
+    for _ in range(20):a.action('tech_adjust',-2)
     click('tech_bid')
-    assert e.offer[4]=='no'
-    click('tech_adjust',1)
+    assert e.offer[10] in (2,3,4)
+    click('tech_adjust',5)
     click('tech_bid')
     click('tech_sign')
     reload()
     assert e.heads[4]==i and e.people[i].months==12
-    e.open(a,4)
-    click('tech_open')
+    assert e.book[i][6]==1
+    a.action('staff',0)
+    click('crew_morale')
+    click('engineers',4)
+    assert e.selected==i and isinstance(e.offer,list)
     click('tech_adjust',4)
+    click('tech_adjust',5)
     click('tech_bid')
     click('tech_sign')
     reload()
@@ -60,6 +68,7 @@ with tempfile.TemporaryDirectory() as t:
     a.action('eng_filter',2)
     a.action('eng_pick',j)
     click('tech_open')
+    click('tech_adjust',5)
     click('tech_bid')
     click('tech_sign')
     assert e.people[j].team!=e.team and not e.valid(i,role-1)
@@ -80,3 +89,24 @@ with tempfile.TemporaryDirectory() as t:
     assert e.heads[role-1]==j and e.people[j].team==e.team and e.heads[4]==i
     assert veteran in e.retired and not e.people[veteran].team
     print('Licenziamento, assunzione, rinnovo, trasferimento e salvataggi OK')
+    # Una trattativa interrotta a dicembre resta sospesa a gennaio.
+    a.season.today=a.season.end
+    a.cash.settle(a)
+    mt.update(e,a)
+    mt.events(e,a)
+    k=next(k for k in e.heads if k is not None and mt.terms(e,a,k)[1])
+    e.open(a,e.heads.index(k))
+    click('tech_open')
+    for _ in range(500):
+        if not e.offer[0]:break
+        a.action('tech_adjust',-1)
+    click('tech_bid')
+    assert e.offer[10]==5
+    reload()
+    assert mt.terms(e,a,k)[1] is None
+    january(1999)
+    assert 'un mese' in mt.terms(e,a,k)[0]
+    a.season.today=date(2000,2,1)
+    mt.update(e,a)
+    assert 'sospesa' not in mt.terms(e,a,k)[0]
+    print('Blocco dopo il rifiuto e riapertura a febbraio OK')

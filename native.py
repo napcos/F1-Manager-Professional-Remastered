@@ -266,3 +266,11 @@ def departments(values,seed=0,results=None,levels=None,heads=None):
         results,levels,heads=(I*4)(*results),(I*13)(*levels),(I*10)(*heads)
     if not _departments(seed,results,levels,heads,data):raise ValueError('Valori reparti')
     return data[:]
+
+_talk=bind('trattativa343',I,P,P,I,c.c_uint)
+def negotiation(values,profile,action,seed):
+    if len(values)!=13 or len(profile)!=6:raise ValueError('Dati trattativa')
+    buf=(c.c_longlong*13)(*values)
+    if not _talk(buf,(I*6)(*profile),action,seed):return values
+    return buf[:]
+wait_engineer=bind('attesa343',I,I,I,I)
