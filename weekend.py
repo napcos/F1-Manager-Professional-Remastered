@@ -171,16 +171,53 @@ def live(a,resume=False,driver=None):
     a.screen='monitor_gp'
     a.store()
 
+def crossings(a,i):
+    """Passaggi sul traguardo in ms dal via della prima auto."""
+    end=a.cargo['live'][i+1] or a.targets[i]
+    offset=a.samples[880+i]
+    return [offset+duration(a.samples,i,k) for k in range(1,min(end,a.tank[8+i])+1)]
+
+def progress(a):
+    c=a.cargo
+    if 'stagger' in c:
+        now=c['stagger'][2]
+        return now,[sum(t<=now for t in crossings(a,i)) for i in range(2)]
+    state=c['live']
+    laps=[min(state[0],state[i+1] or a.targets[i]) for i in range(2)]
+    return max(duration(a.samples,i,k) for i,k in enumerate(laps)),laps
+
+def can_join(a,i):
+    import partenza,sinistri
+    c=a.cargo
+    if i not in (0,1) or c.get('solo')!=1-i:return False
+    now,laps=progress(a)
+    if not now or a.samples[196]+now>=a.samples[197]:return False
+    if laps[1-i]>=len(crossings(a,1-i)):return False
+    w=entry(a,c['gp'])
+    return (stage(w)!=3 or bool(plan(w)[i])) and not sinistri.faults(a,partenza.seats(a)[i])
+
 def advance(a,cmd,n):
     c=a.cargo
     state=c['live']
-    if cmd=='recall' and n in (0,1) and state[0]<a.targets[n] and not state[n+1]:
-        state[n+1]=state[0]+1
+    now,laps=progress(a)
+    if cmd=='start_driver' and can_join(a,n):
+        c.pop('solo')
+        c['stagger']=[n,now,now]
+        return live(a,resume=True)
+    if cmd=='recall' and n in (0,1) and laps[n]<a.targets[n] and not state[n+1]:
+        state[n+1]=max(2,laps[n]+1)
     elif cmd=='next_lap':
-        state[0]+=1
+        if 'stagger' in c:
+            upcoming=[t for i in range(2) for t in crossings(a,i) if t>now]
+            if upcoming:c['stagger'][2]=min(upcoming)
+        else:state[0]+=1
     elif cmd!='finish_live':return
-    ends=[state[i+1] or a.targets[i] for i in range(2)]
-    if cmd=='finish_live' or all(state[0]>=end or (a.tank[6+i] and state[0]>a.tank[8+i]) for i,end in enumerate(ends)):
+    if 'stagger' in c:
+        done=all(t<=c['stagger'][2] for i in range(2) for t in crossings(a,i))
+    else:
+        ends=[state[i+1] or a.targets[i] for i in range(2)]
+        done=all(state[0]>=end or (a.tank[6+i] and state[0]>a.tank[8+i]) for i,end in enumerate(ends))
+    if cmd=='finish_live' or done:
         a.screen='ufficio_gp'
         return action(a,'gp_run',stage(entry(a,c['gp'])))
     a.store()
@@ -225,6 +262,10 @@ def action(a,cmd,n,preview=False):
     tank=list(c.get('loaded',stint) if not skip else stint)
     state=c.get('live',[0,0,0])
     monitor=field(a,w,n) if n<5 else [0]*882
+    if 'stagger' in c:
+        driver,delay,_=c['stagger']
+        monitor.extend([0]*(882-len(monitor)))
+        monitor[880+driver]=delay
     for i in range(2):
         monitor[98*i]=c.get('style',[0,0])[i]
         monitor[98*i+1]=state[i+1]
@@ -241,10 +282,11 @@ def action(a,cmd,n,preview=False):
         for i,car in enumerate(partenza.seats(a)):
             if monitor[306+i]==2:
                 sinistri.crash(a,car,a.seed+gp*101+n*13+i+monitor[196])
-        end=monitor[196]+max(duration(monitor,i,32) for i in range(2))
+        end=monitor[196]+max(monitor[880+i]+duration(monitor,i,32) for i in range(2))
         w.setdefault('elapsed',{})[str(n)]=min(LIMITS[n],end)
         w.setdefault('events',{})[str(n)]=monitor[306:308]
         c.pop('wait_ms',None)
+    c.pop('stagger',None)
     solo=c.pop('solo',None)
     c.pop('live',None)
     w.pop('waiting',None)

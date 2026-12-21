@@ -64,3 +64,31 @@ with tempfile.TemporaryDirectory() as tmp:
     assert w['runs']==[[12,0],[0,11]] and w['rows'][0][18]==first>0 and w['rows'][1][18]>0
     assert weekend.stage(w)==4 and 'solo' not in a.cargo
     print('Uscite individuali, assetto, pneumatici, cronometro e tempi di qualifica OK')
+
+    a.start()
+    a.seed=1997
+    a.action('tick',0);a.action('tick',0);a.action('room',2);a.action('load_page',0)
+    click('depart');click('arrive');click('tactic');click('wait_track')
+    click('start_driver',1)
+    delay=a.samples[100]
+    click('start_driver',0)
+    assert a.samples[880:882]==[delay,0] and a.samples[100]==delay
+    assert weekend.progress(a)==(delay,[0,1])
+    click('next_lap')
+    assert weekend.progress(a)[0]==min(a.samples[2]+delay,delay+a.samples[103])
+    saved=weekend.progress(a)
+    a.refresh();a.start(0)
+    assert weekend.progress(a)==saved and a.samples[880:882]==[delay,0]
+    end=60000+max(weekend.crossings(a,i)[-1] for i in range(2))
+    while a.screen=='monitor_gp':click('next_lap')
+    w=a.weekends['0']
+    assert weekend.elapsed(w,0)==end and w['reports']['0'][0][8:]==[3,3]
+    assert 'stagger' not in a.cargo
+    for n in (1,2):click('calendar');click('gp_run',n)
+    click('calendar');click('tactic');click('start_driver',0)
+    click('next_lap');click('start_driver',1)
+    assert weekend.progress(a)[1]==[2,0]
+    click('recall',1);click('finish_live')
+    assert w['runs']==[[12,2]] and weekend.remaining(w)==[0,10]
+    assert w['rows'][0][18]>0 and w['rows'][1][18]==0
+    print('Partenze sfalsate, passaggi, salvataggio e richiamo in qualifica OK')

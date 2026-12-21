@@ -4,9 +4,9 @@ F1man è un progetto in sviluppo per riportare il gestionale **F1 Manager Profes
 
 Il progetto combina C++17 e Python 3. Durante la compilazione importa i dati e le risorse dalla **ISO dell’edizione italiana originale**, che devi fornire tu. L’immagine del disco non è inclusa nel repository.
 
-## Stato del progetto · 0.3.62
+## Stato del progetto · 0.3.63
 
-Il completamento complessivo è stimato al **51,2%** rispetto all’obiettivo della versione 1.0. La stima tiene conto delle funzioni giocabili, della loro integrazione nella carriera e della fedeltà all’originale.
+Il completamento complessivo è stimato al **51,3%** rispetto all’obiettivo della versione 1.0. La stima tiene conto delle funzioni giocabili, della loro integrazione nella carriera e della fedeltà all’originale.
 
 | Area | Completamento stimato | Cosa resta da fare |
 |---|---:|---|
@@ -14,7 +14,7 @@ Il completamento complessivo è stimato al **51,2%** rispetto all’obiettivo de
 | Carriera, calendario e salvataggi | 80% | Completare l’archivio storico e verificare gli spareggi in campionato. |
 | Piloti, ingegneri e meccanici | 70% | Verificare il contributo dei collaudatori allo sviluppo e la progressione dei meccanici. |
 | Sviluppo, fabbrica e magazzino | 80% | Verificare i pezzi di serie, le code di produzione e i costi della galleria. |
-| Weekend di gara e simulazione in pista | 68% | Gestire le uscite sfalsate durante lo stesso turno, collegare cambio, freni e miscela al setup, integrare telemetria e ordini in gara e verificare i guasti. |
+| Weekend di gara e simulazione in pista | 69% | Consentire nuove uscite dopo il rientro di un solo pilota, collegare cambio, freni e miscela al setup, integrare telemetria e ordini in gara e verificare i guasti. |
 | Interfaccia widescreen e uffici | 54% | Completare i dati della tabella Tattiche, gli indicatori del setup, il muretto box e i menu restanti. |
 | Economia, sponsor e fornitori | 72% | Verificare le tariffe dei collaudi, la banca, le vendite e le forniture sospese. |
 | Intelligenza artificiale delle scuderie | 60% | Verificare le penalità su più stagioni e il ruolo della cassa nelle decisioni dei rivali. |

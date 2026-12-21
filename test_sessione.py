@@ -49,3 +49,10 @@ with tempfile.TemporaryDirectory() as tmp:
     click('calendar');click('tactic');click('live')
     assert a.samples[196]==0
     print('Attesa, incidente, scadenza e nuova sessione OK')
+    click('finish_live');click('calendar');click('tactic')
+    for _ in range(weekend.LIMITS[2]//60000-4):a.action('wait_track',0)
+    click('start_driver',0);click('start_driver',1)
+    assert a.targets==[3,2],a.targets
+    click('finish_live')
+    assert w['events']['2']==[0,1] and weekend.elapsed(w,2)==weekend.LIMITS[2]
+    print('Scadenza individuale delle uscite sfalsate OK')

@@ -51,6 +51,15 @@ def restore(a,c):
     style=c.get('style',[0,0])
     if type(style)!=list or len(style)!=2 or any(type(v)!=int or v not in range(-100,101,20) for v in style):raise ValueError('Stile')
     if 'solo' in c and ('live' not in c or type(c['solo'])!=int or c['solo'] not in (0,1)):raise ValueError('Pilota in pista')
+    if 'stagger' in c:
+        v=c['stagger']
+        w=weekend.entry(a,c['gp'])
+        step=weekend.stage(w)
+        if ('live' not in c or 'solo' in c or not c['away'] or step>=5 or
+                type(v)!=list or len(v)!=3 or any(type(x)!=int for x in v) or
+                v[0] not in (0,1) or not 0<v[1]<=v[2] or
+                weekend.elapsed(w,step)+c.get('wait_ms',0)+v[1]>=weekend.LIMITS[step]):
+            raise ValueError('Uscita sfalsata')
     state=c.get('live',[1,0,0])
     if type(state)!=list or len(state)!=3 or any(type(v)!=int or not 0<=v<=32 for v in state) or not state[0] or 1 in state[1:]:raise ValueError('Monitor')
     saved=c.get('saved_setup',{})
@@ -410,7 +419,8 @@ def draw(a,W,H):
     if page=='monitor_gp':
         state=c['live']
         fill(101,10,443,415,dark)
-        now=a.samples[196]+max(weekend.duration(a.samples,i,min(state[0],state[i+1] or a.targets[i])) for i in range(2))
+        elapsed,laps=weekend.progress(a)
+        now=a.samples[196]+elapsed
         count=lights(a.samples,now)
         text(320,30,'MONITOR    '+weekend.clock(a.samples[197]-now)+f'    •    {count} avversari in pista',14,gold,410)
         for i,total in enumerate(a.targets):
@@ -419,12 +429,17 @@ def draw(a,W,H):
             fill(x,54,205,30,'#20376a')
             text(x+102,69,a.drivers[a.pair[i]],13,width=194)
             end=state[1+i] or total
-            lap=min(state[0],end)
-            empty=a.tank[6+i] and lap>a.tank[8+i]
-            status='Serbatoio vuoto' if empty else 'Ai box' if lap==end else 'Rientro richiesto' if state[1+i] else 'Giro di uscita' if lap==1 else 'In pista'
+            lap=laps[i]
+            empty=a.tank[6+i] and (lap>=a.tank[8+i] if 'stagger' in c else lap>a.tank[8+i])
+            status='Serbatoio vuoto' if empty else 'Ai box' if lap==end else 'Rientro richiesto' if state[1+i] else 'Giro di uscita' if lap<=1 else 'In pista'
             if lap==end and a.samples[306+i]:status=('','Tempo scaduto','Incidente')[a.samples[306+i]]
             text(x+102,110,status,12,gold,190)
-            if total and not empty:
+            if weekend.can_join(a,i):
+                btn(x+25,295,155,28,'Inizia','start_driver',i,green,12)
+            if total and not lap and not empty:
+                text(x+102,145,'Uscita dai box',12)
+                if not state[1+i]:btn(x+25,295,155,28,'Garage','recall',i)
+            if total and lap and not empty:
                 off=98*i+2+3*(lap-1)
                 ms,fuel,life=a.samples[off:off+3]
                 text(x+102,145,f'Giro {lap} / {end}',13)
@@ -438,7 +453,7 @@ def draw(a,W,H):
         fill(267,351,106,22,'#36383a')
         fill(271,354,98,16,'#111315')
         text(320,362,'TV',10,'#929799')
-        btn(110,375,198,30,'Giro successivo','next_lap',0,green,12)
+        btn(110,375,198,30,'Prossimo passaggio' if 'stagger' in c else 'Giro successivo','next_lap',0,green,12)
         btn(323,375,207,30,'Completa uscita','finish_live',0,'#434647',12)
         return out
     if page=='tattica_gp':

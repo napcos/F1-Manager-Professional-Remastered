@@ -383,6 +383,12 @@ extern "C" int weekend351(const char* data,int n,int gp,int fase,unsigned seed,
    if(fase<2){
     int partenze=i<2?1:3;
     int inizio=monitor?monitor[i<2?196:198+i-2]:0;
+    // Ritardo individuale in millisecondi rispetto alla prima uscita dai box.
+    if(monitor&&i<2){
+     int ritardo=monitor[880+i];
+     check(ritardo>=0&&ritardo<limite-inizio,"Orario uscita");
+     inizio+=ritardo;
+    }
     int record=0,prossimo=inizio;
     for(int uscita=0;uscita<partenze && prossimo<limite;uscita++){
     int giri=i<2 && stint?stint[i]:(fase?4:3);
