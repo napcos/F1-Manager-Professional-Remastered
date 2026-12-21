@@ -6,7 +6,10 @@ def update(a):
     s=a.season.today
     from cash import next_month
     a.cycles=next_month(s)-1
-    a.rules,a.proposal,a.rivals=native.technical(a.tables,a.seed,a.cycles,a.team,a.finance.levels,s.year-1997)
+    if len(a.tech_months)>a.cycles:raise ValueError('Mesi di sviluppo futuri')
+    while len(a.tech_months)<a.cycles:a.tech_months.append(a.finance.levels[:12])
+    a.rules,a.proposal,a.rivals=native.technical(a.tables,a.seed,a.cycles,a.team,
+        a.finance.levels,s.year-1997,a.tech_history,a.tech_months,a.tech_impact)
 
 def valid(size,limits):
     return type(size)==list and len(size)==3 and all(type(v)==int and 0<v<=m for v,m in zip(size,limits))
@@ -14,6 +17,13 @@ def valid(size,limits):
 def restore(a,settings):
     a.seed=settings.get('seed',1997)
     if type(a.seed)!=int or not 0<=a.seed<2**32:raise ValueError('Seme tecnico non valido')
+    a.tech_history=[]
+    for report in a.history:
+        if 'tech_months' in report:a.tech_history.append(report['tech_months'])
+        elif a.tech_history:raise ValueError('Archivio tecnico incompleto')
+    a.tech_months=settings.get('tech_months',[])
+    if type(a.tech_months)!=list:raise ValueError('Registro tecnico')
+    a.tech_impact=[]
     update(a)
     caps=a.rules[1]
     a.dimensions=settings.get('dimensions',[row.copy() for row in caps])
@@ -59,9 +69,12 @@ def draw(a,text,btn,gold):
     y=231
     for i,(mass,down,drag,_) in enumerate(a.rivals[:12]):
         if i==a.team:continue
-        text(1015,y,a.teams[i],17,width=130)
+        change=a.tech_impact[i]
+        text(1015,y,a.teams[i],17,width=110)
+        if change:text(1131,y,'!!' if change<0 else '!',17,'#ff987b' if change<0 else gold)
         for x,v in [(1165,mass),(1228,down),(1310,drag)]:text(x,y,f'{v:.1f}',16)
-        y+=34
+        y+=30
+    if a.tech_history:text(1015,580,'Nuove norme    ! impatto ordinario    !! forte',15,gold,width=350)
     mass,down,drag,_=a.rivals[a.team]
     text(1015,615,'TUA VETTURA DI SERIE',16,gold)
     text(1015,647,f'{mass:.1f} kg    •    Carico {down:.1f}    •    Resist. {drag:.1f}',16,width=348)

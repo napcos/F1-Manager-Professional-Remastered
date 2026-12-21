@@ -91,6 +91,7 @@ def fit(a,i,uid):
 def snapshot(a):
     state=dict(material=a.material,resources=a.resources,specs=a.specs,designs=a.designs)
     state.update(setups=a.setups,seed=a.seed,dimensions=a.dimensions,lots=a.lots,fitted=a.fitted)
+    if a.tech_months:state['tech_months']=a.tech_months
     if any(map(any,a.design_axes)):state['design_axes']=a.design_axes
     if any(map(any,a.lot_axes)):state['lot_axes']=a.lot_axes
     if a.design_due:state['design_due']=a.design_due

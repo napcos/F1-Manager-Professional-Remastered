@@ -48,6 +48,8 @@ def advance(a,year):
     if s.today!=s.end or year!=s.today.year or year>=9999 or a.cargo:return
     a.cash.settle(a)
     forniture.update(a)
+    import tecnica
+    tecnica.update(a)
     report=results(a)
     points=dict(report['teams'])[a.team]
     rank=1+sum(v>points for _,v in report['teams'])
@@ -82,6 +84,7 @@ def advance(a,year):
         pay[str(i)]=[v*r//100 for v,r in zip((p.annual,p.point,p.world),rates)]
     deals=forniture.active(a.deals,first)
     m=production.snapshot(a)
+    report['tech_months']=m.pop('tech_months')
     m['setups']={}
     m['dimensions']=[[min(x,y) for x,y in zip(row,cap)] for row,cap in zip(a.dimensions,a.proposal[1])]
     if '6' not in deals:m.pop('cover',None)

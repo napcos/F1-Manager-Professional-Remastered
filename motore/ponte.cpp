@@ -68,10 +68,11 @@ extern "C" int garage320(const int* tipi,int n,int* montati,int autoId,int tipo,
 }
 
 // Tabelle estratte in fase di compilazione. Nessun codice DOS viene eseguito.
-extern "C" int tecnica351(const char* dati,int n,unsigned seme,int mesi,int team,int anni,
-                          const int* livelli,int* limiti,float* rivali) noexcept {
+extern "C" int tecnica352(const char* dati,int n,unsigned seme,int mesi,int team,int anni,
+                          const int* livelli,int* limiti,float* rivali,int storico,
+                          const int* mesiLivello,int* impatto) noexcept {
  using namespace officina;
- if(!dati||n!=1092||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
+ if(!mesiLivello||!impatto||storico<0||storico>anni||!dati||n!=1092||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
  try {
   Bytes b(2128586,0);
   const char* extra=dati+960;
@@ -86,26 +87,73 @@ extern "C" int tecnica351(const char* dati,int n,unsigned seme,int mesi,int team
   Sequenza annuale{seme};
   check(anni>=0&&anni<=8002,"Anno");
   Scorte vuote;
-  for(int j=0;j<anni;j++){reg.prepara(annuale);reg.chiudi(vuote);}
-  reg.prepara(annuale);
+  // Prima del 1997 o della prima stagione registrata non ci sono dati mensili.
+  for(int j=0;j<anni-storico;j++){reg.prepara(annuale);reg.chiudi(vuote);}
+  // Limite provvisorio sulla scala 1..100 della galleria. Evita che le
+  // penalità moltiplicative rendano inutilizzabili le carriere lunghe.
+  auto limita=[](TecnicaIA& t){
+   t.carico=std::clamp(t.carico,1.f,100.f);
+   t.resistenza=std::clamp(t.resistenza,1.f,100.f);
+  };
+  ReazioneIA sviluppo;
+  std::array<SviluppoIA::Reparto,19> reparti{};
+  std::array<Sequenza,19> rng{};
+  std::vector<int> ordine;
+  for(int i=0;i<19;i++){
+   int livello=livelli[i];
+   check(livello>=1&&livello<=9,"Livello");
+   rng[i].stato=seme^(0x9e3779b9u*unsigned(i+1));
+   auto t=TecnicaIA::iniziale(b,i+1,livello,rng[i].estrai(40,70));
+   int serie=int(le(masse,4*i));
+   check(serie>=400000&&serie<=800000&&t.carico>0&&t.carico<=100&&t.resistenza>0&&t.resistenza<=100,"Dati di serie");
+   reparti[i]={livello,serie};
+   sviluppo.dati[i+1]=t;
+   if(i<12)ordine.push_back(i+1);
+  }
+  std::array<int,19> cicli{};
+  std::fill_n(impatto,19,0);
+  for(int anno=0;anno<=storico;anno++){
+   reg.prepara(annuale);
+   int minimo=reg.attuali().minimo,tetto=SviluppoIA{}.tetto(b,reg.attuali());
+   cicli.fill(0);
+   for(auto& r:reparti)r.massa=std::max(r.massa,minimo);
+   for(int m=0;m<(anno==storico?mesi:12);m++){
+    for(int id:ordine){
+     int i=id-1;
+     int livello=*mesiLivello++;
+     if(i==team)continue;
+     auto& r=reparti[i];
+     r.livello=livello;
+     check(r.livello>=1&&r.livello<=9,"Livello mensile");
+     cicli[i]+=SviluppoIA::ciclo(sviluppo.dati.at(id),r,minimo,tetto,rng[i])>0;
+     limita(sviluppo.dati.at(id));
+    }
+   }
+   if(anno==storico)break;
+   // F62F4: la reazione usa una copia della sequenza per non modificare
+   // i regolamenti già annunciati. Non si penalizza la vettura del giocatore.
+   ReazioneIA reazione;
+   for(int id:ordine)if(id!=team+1)reazione.dati[id]=sviluppo.dati.at(id);
+   auto sorteggio=annuale;
+   reazione.applica(reg.attuali(),reg.proposta(),ordine,sorteggio);
+   std::fill_n(impatto,19,0);
+   for(auto [id,t]:reazione.dati){
+    limita(t);
+    sviluppo.dati.at(id)=t;
+    auto esito=reazione.esiti[id];
+    impatto[id-1]=esito.forte?-esito.k:esito.k;
+   }
+   reg.chiudi(vuote);
+  }
   for(auto norma:{reg.attuali(),reg.proposta()}){
    *limiti++=norma.minimo;
    for(int tipo:{2,3,14,16,15,11,13,12,6})
     for(int v:norma.limiti.at(tipo))*limiti++=v;
   }
-  int tetto=SviluppoIA{}.tetto(b,reg.attuali());
   for(int i=0;i<19;i++){
-   int livello=livelli[i];
-   check(livello>=1&&livello<=9,"Livello");
-   Sequenza rng{seme^(0x9e3779b9u*unsigned(i+1))};
-   auto t=TecnicaIA::iniziale(b,i+1,livello,rng.estrai(40,70));
-   int serie=int(le(masse,4*i));
-   check(serie>=400000&&serie<=800000&&t.carico>0&&t.carico<=100&&t.resistenza>0&&t.resistenza<=100,"Dati di serie");
-   SviluppoIA::Reparto reparto{livello,std::max(serie,reg.attuali().minimo)};
-   int cicli=0;
-   if(i<12&&i!=team)for(int m=0;m<mesi;m++)
-    cicli+=SviluppoIA::ciclo(t,reparto,reg.attuali().minimo,tetto,rng)>0;
-   for(float v:{reparto.massa/1000.f,t.carico,t.resistenza,float(cicli)})*rivali++=v;
+   auto& t=sviluppo.dati.at(i+1);
+   check(std::isfinite(t.resistenza)&&std::isfinite(t.carico),"Profilo non finito");
+   for(float v:{reparti[i].massa/1000.f,t.carico,t.resistenza,float(cicli[i])})*rivali++=v;
   }
   return 0;
  }catch(...){return -1;}

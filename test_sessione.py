@@ -5,6 +5,8 @@ with tempfile.TemporaryDirectory() as tmp:
     a=Career(Path(sys.argv[1]),Path(tmp))
     a.team=2
     a.start()
+    # Fissa anche lo sviluppo dei rivali prima di cercare il giro nel traffico.
+    a.seed=1997
     def click(cmd,n=0):
         a.render(1280,720)
         assert any(z[-1]==(cmd,n) for z in a.buttons),(a.screen,cmd,n)
