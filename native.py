@@ -414,3 +414,10 @@ def rival_contracts(seed,team,grid,drivers):
 
 supplier_credit=bind('supplier356',M,M,I,M)
 fuel_quote=bind('fuel356',I,c.c_uint,I,I,I)
+
+_factory357=bind('factory357',I,I,I,I,I,M,M,MP)
+def factory_cost(price,quantity,quality,percent,remaining,balance):
+    out=(M*6)()
+    if not _factory357(price,quantity,quality,percent,remaining,balance,out):
+        raise ValueError('Costo ordine di produzione')
+    return tuple(out)

@@ -4,7 +4,7 @@ from PIL import Image,ImageDraw
 from hd import face
 from economy import money
 
-import native
+import native,forniture
 
 # Manteniamo gli indici della 0.3.15 per gli ordini salvati.
 PARTS=('Ala anteriore','Ala posteriore','Musetto','Fiancate','Cofano','Monoscocca','Fondo piatto','Posteriore','Serbatoio')
@@ -137,11 +137,18 @@ def source_spec(a,index):
     u=latest(a,index)
     return a.specs[u.lotto] if u else None
 
+def supplier(a):
+    deal=a.deals.get('12')
+    return a.finance.sponsors[deal[0]][:2] if deal else ('Senza contratto',1)
+
 def quote(a):
     head=a.engineers.heads[1]
     rating=a.engineers.people[head].rating if head is not None else 1
     return native.part_quote(a.finance.rates[SLOTS[a.part]],a.finance.workforce[a.team],
-                             rating,a.material,a.resources,a.designs[a.part][2])
+                             rating,a.material,a.resources,a.designs[a.part][2],supplier(a)[1])
+
+def breakdown(a,price,quality):
+    return native.factory_cost(price,a.production[a.part],quality,*forniture.coverage(a,12),a.cash.balance)
 
 def provenance(design):
     if design is None:return 'Origine ignota'
@@ -215,12 +222,12 @@ def reason(a):
     due=pending(a,a.part)
     if due:return f'Disegno fino al {due:%d/%m}'
     n=a.production[a.part]
-    price,days,_=quote(a)
+    price,days,quality=quote(a)
     if active(a):return 'Linea occupata'
     if sum(r[2] for r in a.orders)+n>65535:return 'Limite matricole raggiunto'
     if n>9:return 'Massimo 9 pezzi'
     if not n:return 'Imposta i pezzi'
-    if n*price>a.cash.balance:return 'Fondi insufficienti'
+    if not breakdown(a,price,quality)[5]:return 'Fondi insufficienti'
     if (a.season.today+timedelta(days=n*days)).year!=a.season.today.year:return 'Oltre fine stagione'
     return ''
 
@@ -229,13 +236,23 @@ def action(a,cmd):
     elif cmd=='order_yes' and a.confirm_order and not reason(a):
         i=a.part
         price,days,quality=quote(a)
-        a.orders.append([a.season.today.isoformat(),i,a.production[i],price,days])
+        _,fee,gross,credit,_,_=breakdown(a,price,quality)
+        stamp=a.season.today.isoformat()
+        qty=a.production[i]
+        a.cash.supplies.append([stamp,12,gross,gross-credit,len(a.orders)])
+        a.cash.fees.append([stamp,fee])
+        a.orders.append([stamp,i,qty,price,days])
         a.lots.append(a.dimensions[i].copy())
         a.lot_axes.append(a.design_axes[i].copy())
         a.specs.append([a.material,a.resources,quality,a.designs[i].copy()])
         a.production[i]=0
         a.confirm_order=False
-        a.store()
+        try:a.store()
+        except Exception:
+            for rows in (a.cash.supplies,a.cash.fees,a.orders,a.lots,a.lot_axes,a.specs):rows.pop()
+            a.production[i]=qty
+            a.confirm_order=True
+            raise
     else:a.confirm_order=False
 
 def draw(skin,a,W,H):
@@ -270,6 +287,7 @@ def draw(skin,a,W,H):
     i=a.part
     n=a.production[i]
     price,days,quality=quote(a)
+    work,fee,gross,credit,total,_=breakdown(a,price,quality)
     job=active(a)
     txt(677,45,a.season.today.strftime('%d.%m.%Y'),11,'white','mm')
     txt(81,74,PARTS[i].upper(),10)
@@ -294,7 +312,7 @@ def draw(skin,a,W,H):
         a.buttons.append((*box(576+123*k/76,95,576+123*(k+1)/76,113),('set_resources',k)))
     txt(489,125,'Qualità stimata',9)
     txt(721,125,'★'*quality+'☆'*(5-quality),11,gold,'rm')
-    for j,(label,val) in enumerate([('Pezzo   /   '+str(days)+' gg',money(price)),('Ordine   /   '+str(days*n)+' gg',money(price*n))]):
+    for j,(label,val) in enumerate([('Pezzo   /   '+str(days)+' gg',money(price)),('Totale   /   '+str(days*n)+' gg',money(total))]):
         y=147+j*20
         txt(491,y,label,9)
         txt(720,y,val,10,gold if j==1 else 'white','rm')
@@ -353,10 +371,16 @@ def draw(skin,a,W,H):
                 sinistri.draw_service(a,panel,txt,btn)
         else:
             txt(203,140,'NUOVO ORDINE',16,gold)
-            txt(204,186,f'{n} × {PARTS[i]}',13)
-            txt(204,220,'Consegna finale   '+(a.season.today+timedelta(days=days*n)).strftime('%d.%m.%Y'),12)
-            txt(204,257,'Addebito immediato   '+money(n*price),12,gold,width=390)
-            txt(204,285,'Dopo la conferma non puoi annullare la lavorazione.',10,width=390)
+            name,stars=supplier(a)
+            delivery=(a.season.today+timedelta(days=days*n)).strftime('%d.%m.%Y')
+            txt(204,164,f'{n} × {PARTS[i]}     •     Consegna {delivery}',11,width=390)
+            for j,(label,value) in enumerate([('Lavorazione',work),('Gestione',fee),
+                    (f'Materiali   /   qualità {quality} su 5',gross),(name+'   '+'★'*stars,-credit),
+                    ('Addebito immediato',total)]):
+                col=gold if j==4 else 'white'
+                txt(204,190+22*j,label,11,col,width=235)
+                txt(592,190+22*j,money(value),11,col,'rm',145)
+            txt(204,302,'Dopo la conferma non puoi annullare la lavorazione.',10,width=390)
             btn(200,323,181,31,'Annulla','dismiss')
             btn(418,323,181,31,'Conferma','order_yes',on=True)
     return out

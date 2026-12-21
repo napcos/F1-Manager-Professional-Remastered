@@ -179,7 +179,7 @@ class Career(Offices):
             ricambio.evolve(self)
             forniture.restore(self,data)
             self.supply_start=data.get('supply_start',{})
-            if type(self.supply_start)!=dict or any(k not in ('2','11') or k not in self.deals
+            if type(self.supply_start)!=dict or any(k not in ('2','11','12') or k not in self.deals
                     or type(v)!=int or not 0<=v<=10**12 for k,v in self.supply_start.items()):
                 raise ValueError('Credito forniture')
             self.driver_wait={int(k):v for k,v in data.get('driver_wait',{}).items()}

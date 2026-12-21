@@ -4,7 +4,7 @@ from datetime import date
 import native
 from balance import amount
 
-GROUPS={6:'Motori',11:'Gomme',2:'Carburante',12:'Componenti'}
+GROUPS={6:'Motori',11:'Gomme',2:'Carburante',12:'Materiali'}
 
 def update(a):
     # Ricalcolo dalle gare concluse, anche per salvataggi precedenti.
@@ -185,7 +185,7 @@ def draw(a,btn,txt,d,rect,out):
             r=a.deals[str(g)]
             txt(65,515,f'Durata in stagioni   {r[2]}     •     Spazi   {len(r[3])}',20)
             txt(65,559,'Nuove trattative dal 01/01/'+str(expiry(r).year),20)
-            if g in (6,11,2):
+            if g in (6,11,2,12):
                 rate,limit=coverage(a,g)
                 credit=amount(limit) if limit>=0 else 'senza limite' if rate else 'nessuno'
                 txt(65,605,f'Copertura {rate}%   •   Residuo {credit}',19,gold,510)
@@ -212,12 +212,14 @@ def coverage(a,group):
     i,m=deal[:2]
     if m>=3:return (20 if m==3 else 0),-1
     if group==11:rate,limit=(100 if m==1 else 50),1000000
-    elif group==2:rate,limit=100,terms(a.finance,i,m)[0]
+    elif group in (2,12):rate,limit=100,terms(a.finance,i,m)[0]
     else:return 0,0
     return rate,max(0,limit-used(a,group))
 
 def used(a,group):
-    return a.supply_start.get(str(group),0)+sum(gross for _,g,gross,_,_ in a.cash.supplies if g==group)
+    # Le spese precedenti alla firma, anche nello stesso giorno, sono a prezzo pieno.
+    return a.supply_start.get(str(group),0)+sum(gross for _,g,gross,paid,_ in a.cash.supplies
+                                                if g==group and (g!=12 or paid<gross))
 
 def net(a,group,gross):
     return gross-native.supplier_credit(gross,*coverage(a,group))
@@ -236,5 +238,5 @@ def travel_quote(a):
 
 def depart(a):
     gp=a.cargo['gp']
-    if any(row[4]==gp for row in a.cash.supplies):return
+    if any(row[1] in (2,11) and row[4]==gp for row in a.cash.supplies):return
     for g,gross,_ in travel_quote(a):record(a,g,gross,gp)

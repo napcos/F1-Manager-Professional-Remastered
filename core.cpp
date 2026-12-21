@@ -198,3 +198,24 @@ extern "C" int fuel356(unsigned seed,int year,int gp,int laps){
     x=(x^(x>>15))*0x846ca68bu;
     return (2*laps+80+int((x^(x>>16))%41))*200;
 }
+
+// F1.EXE 90604..90900: controllo del credito sulla lavorazione,
+// poi gestione e materiali per ogni esemplare. Solo i materiali sono coperti.
+extern "C" int factory357(int price,int quantity,int quality,int percent,
+                          int64_t remaining,int64_t balance,int64_t* out){
+    if(price<0 || price>100000000 || quantity<0 || quantity>99 ||
+       quality<1 || quality>5 || percent<0 || percent>100 || remaining< -1) return 0;
+    const int64_t unit=quality*10000;
+    int64_t credit=0;
+    for(int i=0;i<quantity;i++){
+        credit+=supplier356(unit,percent,remaining);
+        if(remaining>0) remaining=std::max<int64_t>(0,remaining-unit);
+    }
+    out[0]=int64_t(price)*quantity;
+    out[1]=10000*quantity;
+    out[2]=unit*quantity;
+    out[3]=credit;
+    out[4]=out[0]+out[1]+out[2]-credit;
+    out[5]=balance>=out[0]-1000000;
+    return 1;
+}

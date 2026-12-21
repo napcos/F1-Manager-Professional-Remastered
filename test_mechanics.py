@@ -47,6 +47,7 @@ with tempfile.TemporaryDirectory() as t:
     assert a.designs[7][:2]==[True,1] and a.specs[0][:2]==[5,74]
     old=json.loads(a.path.read_text())
     old.pop('manufacturing')
+    old['cash'].pop('supplies')  # La 0.3.15 non registrava acquisti di materiali.
     old['production']=old['production'][:8]
     old['version']='0.3.15'
     a.path.write_text(json.dumps(old))

@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as t:
     assert a.cash.balance==15000000
     click('order')
     click('order_yes')
-    assert a.cash.balance==13887000 and active(a)
+    assert a.cash.balance==13767000 and active(a)
     click('quantity',1)
     click('order')
     assert not a.confirm_order
@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory() as t:
         assert stock(a)[7]==day//8
     a.refresh()
     a.start(0)
-    assert a.cash.balance==13887000 and stock(a)[7]==1
+    assert a.cash.balance==13767000 and stock(a)[7]==1
     factory()
     click('inventory')
     click('dismiss')
@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as t:
     a.refresh()
     a.start(0)
     assert stock(a)[7]==3 and not active(a)
-    assert a.cash.balance==13887000-2124999-1341124-357498-97083
+    assert a.cash.balance==13767000-2124999-1341124-357498-97083
     left,right=accounts(a)
     assert sum(x[2] for x in left)==sum(x[2] for x in right)
     factory()

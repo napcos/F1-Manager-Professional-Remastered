@@ -1,4 +1,4 @@
-# Produzione manuale • 0.3.16
+# Produzione manuale • 0.3.57
 
 ## Riscontro sulla copia italiana
 
@@ -18,7 +18,13 @@ La routine 0x8f6d4 ricalcola il preventivo. I comandi a 0x92967 e 0x92983 modifi
 | Serbatoio |6|5–9|4.000–20.000|
 | Ala posteriore |3|2–6|15.000–75.000|
 
-A 0x8f846–0x8f8c6 si correggono gli estremi dei giorni con la media dei fattori di reparto e ingegnere, si troncano e si interpola col cursore. Non compare un moltiplicatore diretto delle stelle del materiale. Riferimenti per il personale e gli edifici a 0xc7c2f, 0xc7f0d, 0xc7f78 e 0xe521e. TEAMS.DAT ha record di 1212 byte e INGS.DAT di 148. Il calcolo della qualità a 0x8f918–0x8fa58 attribuisce il 35% al progetto, il 20% alle risorse, il 10% alla competenza e il 35% a materiale e fornitore. La stima C++ richiede ancora verifiche sugli arrotondamenti e sui valori iniziali di progetto e fornitore, impostati a 1.
+A 0x8f846–0x8f8c6 si correggono gli estremi dei giorni con la media dei fattori di reparto e ingegnere, si troncano e si interpola col cursore. Non compare un moltiplicatore diretto delle stelle del materiale. Riferimenti per il personale e gli edifici a 0xc7c2f, 0xc7f0d, 0xc7f78 e 0xe521e. TEAMS.DAT ha record di 1212 byte e INGS.DAT di 148. Il calcolo della qualità a 0x8f918–0x8fa58 attribuisce il 35% al progetto, il 20% alle risorse, il 10% alla competenza e il 35% a materiale e fornitore. A 0x8f964–0x8f993 il fornitore di materiali contribuisce con le proprie stelle. Senza contratto vale una stella. Restano da verificare gli arrotondamenti e il valore iniziale del progetto.
+
+## Addebiti per lotto
+
+A 0x90604 il controllo del credito confronta il costo di lavorazione dell’intero lotto con la disponibilità, incluso lo scoperto di 1.000.000. Il ciclo a 0x90637–0x90900 addebita per ciascun pezzo la lavorazione, 10.000 di gestione e 10.000 per stella di qualità finale. Il preventivo mostra anche il totale netto. La copertura del fornitore riguarda solo i materiali (tipo 18, funzione 0x66c46). Le prime due offerte hanno un limite di spesa, la terza uno sconto del 20% senza limite e la quarta nessuno sconto.
+
+La conferma registra il consumo con il numero del lotto. Le consegne alimentano il magazzino dei pezzi finiti. I lotti salvati prima della 0.3.57 mantengono gli addebiti già registrati.
 
 ## Verifica con la registrazione
 

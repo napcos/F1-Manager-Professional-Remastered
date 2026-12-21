@@ -38,15 +38,27 @@ class Cash:
         self.supplies=(state or {}).get('supplies',[])
         if type(self.supplies)!=list:raise ValueError('Forniture')
         trips=set()
+        material_fees={}
+        # Il quinto campo indica il lotto per i materiali, il GP per gomme e carburante.
         for row in self.supplies:
             if type(row)!=list or len(row)!=5:raise ValueError('Movimento fornitura')
             stamp,g,gross,cost,gp=row
             day=date.fromisoformat(stamp)
             if (day.year!=self.year or day>a.season.today or day.isoformat()!=stamp
-                or any(type(v)!=int for v in row[1:]) or g not in (2,6,11)
+                or any(type(v)!=int for v in row[1:]) or g not in (2,6,11,12)
                 or not 0<=cost<=gross<=200000000):
                 raise ValueError('Importo fornitura')
-            if g==6:
+            if g==12:
+                lot=gp
+                if not 0<=lot<len(a.orders) or lot in material_fees or a.orders[lot][0]!=stamp:
+                    raise ValueError('Lotto materiali')
+                _,_,qty,price,_=a.orders[lot]
+                spec=a.specs[lot]
+                if not spec or type(spec[2])!=int:raise ValueError('Qualità materiali')
+                _,fee,expected,_,_,_=native.factory_cost(price,qty,spec[2],0,0,0)
+                if gross!=expected:raise ValueError('Consumo materiali')
+                material_fees[lot]=[stamp,fee]
+            elif g==6:
                 if gp!=-1:raise ValueError('Spesa motore')
             elif (not 0<=gp<len(a.season.dates) or day!=a.season.dates[gp] or (gp,g) in trips):
                 raise ValueError('Spesa trasferta')
@@ -64,6 +76,7 @@ class Cash:
                     or any(type(v)!=int or not 0<=v<=10**12 for v in r)):
                 raise ValueError('Premi GP')
         self.fees=[[r[4],a.finance.fee] for r in a.deals.values() if date.fromisoformat(r[4]).year==a.season.today.year]
+        self.fees.extend(material_fees.values())
         self.staff_prizes=(state or {}).get('staff_prizes',{})
         for k,r in self.staff_prizes.items():
             if k not in self.prizes or type(r)!=list or len(r)!=3 or any(type(v)!=int or not 0<=v<=10**12 for v in r):
