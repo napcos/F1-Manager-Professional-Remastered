@@ -79,3 +79,11 @@ Nell’edizione italiana, 0xC30D9 e 0xC5498–0xC558F limitano i punti promessi 
 Con una fascia uguale alle stelle del fornitore, l’interesse migliora di un livello. Con una fascia superiore, migliora di due. Restano da identificare i casi speciali 4 e 8 del campo 0x1CB3C che nell’eseguibile escludono il miglioramento.
 
 Il ciclo 0x4A0AC–0x4A1D8 somma i punti costruttori fino al GP concordato. Sotto la soglia attiva un messaggio e la risoluzione del contratto a 0x3CC3A. In F1man il ritiro dei motori rimuove le scorte di quel modello e ripristina il profilo base della scuderia. Se una stagione termina senza disputare tutti i GP promessi, il conteggio prosegue solo per i contratti ancora validi. Questi ultimi due comportamenti richiedono un confronto in partita.
+
+## 0.3.59 · Collaudi privati
+
+Il comando «Simula 3 giri» resta gratuito. «Collaudo • 1 giorno» usa il prezzo del treno selezionato, registra il carburante e aggiorna l'usura del motore della sola vettura provata. Il confronto con i pezzi di serie è virtuale. L'eventuale riparazione resta a carico del giocatore e può beneficiare del contratto motori.
+
+Il preventivo mostra le spese nette. Il registro conserva lordo e netto, con codice −2 meno l'indice della pista (da −2 a −18). Ogni giornata completata richiede una coppia di movimenti gomme e carburante. Le prove e i GP utilizzano lo stesso plafond stagionale.
+
+Il manuale italiano nelle sezioni sulle sessioni di prova e sulle gomme descrive la prenotazione della pista e la scelta dei treni. Restano da riprodurre prenotazioni e carico libero per le prove. La versione attuale stima un treno per uscita, anche se si imposta una condizione iniziale inferiore al 100%. I 200 per giro derivano dal fattore osservato a 0x79893 e 0x8BFD0. La sua applicazione ai soli tre giri simulati e la durata convenzionale del motore di 600 km sono ipotesi da verificare in una partita originale.

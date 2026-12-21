@@ -283,6 +283,18 @@ static auto prepara325(const Bytes& b,const Circuito& c,const Bytes& m,const Byt
 }
 }
 // Prova isolata. I nove punteggi relativi sono una calibrazione provvisoria.
+static constexpr int giriCollaudo=3;
+
+// Un treno per l'uscita. Tariffa per giro mutuata dalla trasferta GP.
+// Stessa durata convenzionale del motore usata a fine gara.
+extern "C" int collaudo359(int metri,int prezzo,int uso,int* out) noexcept {
+ if(!out||metri<=0||metri>100000||prezzo<0||uso<0||uso>100)return -1;
+ out[0]=prezzo;
+ out[1]=giriCollaudo*200;
+ out[2]=min(100,uso+max(1,int(round(giriCollaudo*metri/6000.0))));
+ return 0;
+}
+
 extern "C" int prova351(const char* data,int n,int team,int driver,int gp,
                         const int* setup,const int* bonus,double* out) noexcept {
  using namespace officina;
@@ -300,7 +312,7 @@ extern "C" int prova351(const char* data,int n,int team,int driver,int gp,
   Griglia gr;gr.posti.push_back({{id},90000,1,1,true});
   map<int,Piano> piano;piano[id].riserva=500000;
   map<int,Dinamica> test;test.emplace(id,x);
-  Crono sessione(gr,c,3,piano,move(test),Pneumatici(b),gp+1);
+  Crono sessione(gr,c,giriCollaudo,piano,move(test),Pneumatici(b),gp+1);
   while(!sessione.stato().finita()&&sessione.ora()<200000)sessione.aggiorna();
   auto& r=sessione.dati(id);
   check(sessione.stato().finita()&&r.migliore>0,"Giro incompleto");

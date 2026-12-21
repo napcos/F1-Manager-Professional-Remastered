@@ -424,3 +424,10 @@ def factory_cost(price,quantity,quality,percent,remaining,balance):
 
 promise_interest=bind('promise358',I,I,I,I,I)
 promise_result=bind('promise_result358',I,I,I,I,I)
+
+_private_run=bind('collaudo359',I,I,I,I,P)
+
+def private_run(metres,price,usage):
+    out=(I*3)()
+    if _private_run(metres,price,usage,out):raise ValueError('Dati collaudo')
+    return tuple(out)

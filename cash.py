@@ -38,6 +38,7 @@ class Cash:
         self.supplies=(state or {}).get('supplies',[])
         if type(self.supplies)!=list:raise ValueError('Forniture')
         trips=set()
+        tests={}
         material_fees={}
         # Il quinto campo indica il lotto per i materiali, il GP per gomme e carburante.
         for row in self.supplies:
@@ -60,9 +61,19 @@ class Cash:
                 material_fees[lot]=[stamp,fee]
             elif g==6:
                 if gp!=-1:raise ValueError('Spesa motore')
+            elif -18<=gp<=-2:
+                # Una sola uscita privata al giorno. Il codice -2-indice distingue la pista dal GP.
+                circuit,groups=tests.setdefault(day,(gp,set()))
+                if (day>=a.season.today or circuit!=gp or g in groups
+                    or any(0<=(race-day).days<=3 for race in a.season.dates)
+                    or (g==11 and gross not in a.finance.tyre_prices)
+                    or (g==2 and gross!=native.private_run(a.tracks[-2-gp][1],0,0)[1])):
+                    raise ValueError('Spesa collaudo')
+                groups.add(g)
             elif (not 0<=gp<len(a.season.dates) or day!=a.season.dates[gp] or (gp,g) in trips):
                 raise ValueError('Spesa trasferta')
             else:trips.add((gp,g))
+        if any(groups!={2,11} for _,groups in tests.values()):raise ValueError('Collaudo incompleto')
         if any((gp,13-g) not in trips for gp,g in trips):raise ValueError('Trasferta incompleta')
         self.orders=a.orders
         self.builds=a.builds

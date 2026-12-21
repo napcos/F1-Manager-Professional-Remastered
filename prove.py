@@ -1,7 +1,8 @@
 """Simulazione libera e collaudo dei progetti in pista."""
 import native
 from production import warehouse,latest,begin_design
-import tecnica,sinistri
+import tecnica,sinistri,forniture
+from balance import amount
 
 BASE=(30,30,9,2,100,0)
 LIMITS=((0,90,5),(0,90,5),(1,17,1),(1,5,1),(10,100,10),(0,1,1))
@@ -65,6 +66,13 @@ def pilots(a):
     return [a.pair[a.test_car]]+[i for role,i,start,end,*_ in sorted(a.driver_deals)
                                 if role>=3 and start<=year<=end]
 
+def quote(a):
+    engine=sinistri.key(a,a.test_car,9)
+    tyre=a.setups.get(key(a),BASE)[3]
+    tyres,fuel,usage=native.private_run(a.tracks[a.test_gp][1],a.finance.tyre_prices[tyre-1],
+                                         a.usage.get(engine,0))
+    return engine,usage,[(g,v,forniture.net(a,g,v)) for g,v in ((11,tyres),(2,fuel))]
+
 def session(a,driver):
     s=a.season
     if s.today==s.end or any(0<=(day-s.today).days<=3 for day in s.dates):
@@ -83,10 +91,17 @@ def session(a,driver):
     rows=[[int(bool(k)),*a.research.get(k,(0,0))] for k in keys]
     count,after=native.track_test(driver,a.eco.drivers[driver].intelligence,rows)
     if not count:return 'Esperienza massima raggiunta per questi pezzi.'
+    if a.mail.pending(s.today):
+        a.mail.open(a)
+        return 'Leggi la posta prima del collaudo.'
+    engine,usage,items=quote(a)
+    for group,gross,_ in items:forniture.record(a,group,gross,-2-a.test_gp)
+    a.usage[engine]=usage
+    if usage==100:a.wear[engine]=0
     a.research.update((k,row) for k,row in zip(keys,after) if k)
-    day=s.today
     a.mail.advance(a,1)
-    return f'Collaudo del {day.strftime("%d.%m.%Y")} concluso • Progetti aggiornati  {count}'
+    paid=sum(row[2] for row in items)
+    return f'Pagato {amount(paid)} • Progetti {count} • Motore {100-usage}%'
 
 def key(a):
     return str(2*a.test_gp+a.test_car)
@@ -184,9 +199,11 @@ def draw(a,text,btn,gold,panel):
             text(813,298+i*48,name,19,width=340)
             text(1338,298+i*48,val,23,gold,'rm',185)
     else:
-        text(1076,370,'Seleziona Simula 3 giri' if a.test_result is None else 'Prova non riuscita',24,'white','mm')
+        text(1076,370,'Simula 3 giri senza spese' if a.test_result is None else 'Prova non riuscita',24,'white','mm')
     text(813,589,a.test_note or 'Il collaudo aggiorna i progetti dei pezzi montati.',18,gold,width=525)
-    text(813,621,'Simula 3 giri lascia invariati data e progetti.',17,width=520)
+    _,_,items=quote(a)
+    tyres,fuel=(amount(row[2]) for row in items)
+    text(813,621,f'Prossimo collaudo • Gomme {tyres}   Carburante {fuel}',17,width=520)
 
 def engineer(a,department):
     who=a.engineers.heads[department]
