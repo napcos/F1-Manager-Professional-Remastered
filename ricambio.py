@@ -68,7 +68,7 @@ def september(a,already=False):
     day=a.season.today
     if day.month<9:return
     if not already and not a.retirement_checked:
-        protected={r[1] for r in a.market.live.values()}|set(a.contracts.signed)
+        protected={r[1] for r in a.driver_deals}|{r[1] for r in a.market.live.values()}|set(a.contracts.signed)
         if a.market.next_grid:protected.update(sum(a.market.next_grid,[]))
         for i,(start,age,month,_) in enumerate(a.birth):
             age+=day.year-start+int(month<=9)-int(month==1 or (str(i) in a.rookies and month<=9))

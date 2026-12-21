@@ -274,3 +274,24 @@ def negotiation(values,profile,action,seed):
     if not _talk(buf,(I*6)(*profile),action,seed):return values
     return buf[:]
 wait_engineer=bind('attesa343',I,I,I,I)
+
+_driver_talk=bind('pilota344',I,P,P,I)
+_driver_sign=bind('firma344',I,P,I,I,I)
+_driver_roster=bind('organico344',I,I,P,I,P)
+def driver_talk(values,profile,action):
+    if len(values)!=13 or len(profile)!=15:raise ValueError('Offerta pilota')
+    buf=(M*13)(*values)
+    if not _driver_talk(buf,(I*15)(*profile),action):return values
+    return buf[:]
+
+def driver_sign(values,occupied,locked,year):
+    return _driver_sign((M*13)(*values),occupied,int(locked),year)
+
+def driver_roster(year,rows):
+    if not isinstance(rows,list) or len(rows)>8 or any(type(r)!=list or len(r)!=7 or
+        any(type(v)!=int or not 0<=v<=10**9 for v in r) for r in rows):
+        raise ValueError('Organico piloti')
+    out=(M*4)()
+    if not _driver_roster(year,(M*(7*len(rows)))(*(v for r in rows for v in r)),len(rows),out):
+        raise ValueError('Contratti piloti incompatibili')
+    return out[:]

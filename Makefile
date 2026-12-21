@@ -64,6 +64,7 @@ check: all check-native
 	python test_mail.py "$(ISO)"
 	python test_contracts.py "$(ISO)"
 	python test_market.py "$(ISO)"
+	python test_piloti344.py "$(ISO)"
 	python test_engineers.py "$(ISO)"
 .PHONY: notes
 notes: all

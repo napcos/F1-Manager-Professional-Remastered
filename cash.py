@@ -106,7 +106,7 @@ class Cash:
         return self.agreed if self.sponsor and m>=self.sponsor[1] else 0
 
     def payments(self,a):
-        return (native.payroll(a.eco.drivers[i].annual for i in a.pair),
+        return (native.payroll(a.eco.drivers[i].annual for i in a.pair)+a.driver_totals[0],
                 native.payroll(r[1] for r in a.finance.staff[a.team]),
                 a.finance.engineer_pay(a.team))
 
@@ -125,9 +125,14 @@ class Cash:
             else:
                 who=i
                 years=rate=0
-            terms.extend((a.eco.drivers[who].annual,rate,years))
+            deal=next((r for r in a.driver_deals if r[0]<=2 and r[1]==who),None)
+            if deal:years=deal[3]-a.season.today.year
+            terms.extend((deal[4] if deal else a.eco.drivers[who].annual,rate,years))
             slots.append((who,years))
-        return wages,slots,native.contract_summary([m,self.annual(a,m),self.balance,*wages,*terms])
+        values=list(native.contract_summary([m,self.annual(a,m),self.balance,*wages,*terms]))
+        values[3]+=a.driver_totals[1]
+        values[4]+=a.driver_totals[2]
+        return wages,slots,tuple(values)
 
     def estimate(self,a,m,annual=None):
         return native.close_month(self.annual(a,m) if annual is None else annual,m,
@@ -184,7 +189,7 @@ def draw(a,btn,txt,d,rect,out):
         txt(650,634,money(annual),23,gold,300,'rm')
         txt(754,634,'Intera durata',20)
         txt(1340,634,money(total),23,gold,300,'rm')
-        txt(95,696,'Premi esclusi. Gli accordi futuri non modificano la cassa attuale.',18,width=1200)
+        txt(95,696,'Collaudatori inclusi • '+money(a.driver_totals[1])+' annui. Premi esclusi.',18,width=1200)
         return
     if a.screen=='monthly':btn(815,57,330,64,'Impegni contrattuali','commitments',sz=20)
     if a.screen=='sign_sponsor':

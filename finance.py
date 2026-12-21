@@ -108,8 +108,10 @@ class Finance:
         team=app.team
         staff=self.staff[team]
         pilots=app.eco.project(app.pair,app.months,app.places,app.champion)
-        return native.forecast(app.months,[self.quote(team,self.planned),*pilots[0],*pilots[1],
+        result=native.forecast(app.months,[self.quote(team,self.planned),*pilots[0],*pilots[1],
             native.payroll(r[1] for r in staff),self.engineer_pay(team),self.contact,self.days])
+
+        return (result[0],result[1]+app.driver_totals[0]*app.months,*result[2:])
 
     def action(self,app,cmd,n):
         if cmd in ('sponsors','ledger','staff','bank'):

@@ -67,6 +67,11 @@ def advance(a,year):
         if row and row[4]=='signed':
             _,i,rate,_,_=row
             roster[a.team][slot]=i
+            deal=next((r for r in a.driver_deals if r[1]==i and r[0]<=2),None)
+            if deal:
+                pay[str(i)]=deal[4:]
+                if deal[3]>year+1:renew[i]=[deal[3]-year-1,100,100,100]
+                continue
             rates=[rate,100,100]
         elif old in a.contracts.signed:
             i=old
@@ -81,6 +86,7 @@ def advance(a,year):
     m['dimensions']=[[min(x,y) for x,y in zip(row,cap)] for row,cap in zip(a.dimensions,a.proposal[1])]
     if '6' not in deals:m.pop('cover',None)
     state=a.snapshot()
+    if a.driver_deals:state['driver_deals']=[r for r in a.driver_deals if r[0]>=3 and r[3]>year]
     report['grid']=roster
     report["names"]=a.drivers.copy()
     for k in ('debuts','next_grid','cargo','weekends','tries','bid_year','cash'):state.pop(k,None)

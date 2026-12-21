@@ -88,6 +88,8 @@ class Career(Offices):
         state["manufacturing"]=production.snapshot(self)
         if self.debuts:state["debuts"]=self.debuts
         if self.morale!=self.finance.department_data[self.team][1:]:state['morale']=self.morale
+        if self.driver_wait:state['driver_wait']=self.driver_wait
+        if self.driver_deals:state['driver_deals']=self.driver_deals
         if self.crew_changed:
             meccanici.refresh(self)
             state['mechanics']=dict(month=self.crew_month,rows=self.crew)
@@ -110,6 +112,9 @@ class Career(Offices):
 
     def start(self,index=None):
         self.deals,self.tries={},{}
+        self.driver_wait={}
+        self.driver_deals=[]
+        self.driver_totals=[0]*4
         self.progress={}
         self.retirement_checked=False
         self.lap_data=self.base_laps
@@ -164,6 +169,11 @@ class Career(Offices):
             risultati.restore(self,data)
             ricambio.evolve(self)
             forniture.restore(self,data)
+            self.driver_wait={int(k):v for k,v in data.get('driver_wait',{}).items()}
+            if any(not 0<=i<59 or type(v)!=int or not 0<=v<=self.season.today.year*12+13 for i,v in self.driver_wait.items()):
+                raise ValueError('Attesa piloti')
+            self.driver_deals=data.get('driver_deals',[])
+            self.driver_totals=native.driver_roster(self.season.today.year,self.driver_deals)
             self.cash=cash.Cash(self,data.get("cash"))
             meccanici.restore(self,data.get('mechanics'))
             if 'morale' in data:
@@ -173,6 +183,11 @@ class Career(Offices):
             mercato_tecnici.events(self.engineers,self)
             self.contracts.load(self,data.get('renewals'))
             self.market=market.Market(self,data.get('market'))
+            for role,i,start,end,*_ in self.driver_deals:
+                if i in self.pair or (start<=self.season.today.year and i in self.market.owners):
+                    raise ValueError('Doppio incarico pilota')
+                if role<=2 and self.market.live.get(self.pair[role-1],[])[1:2]!=[i]:
+                    raise ValueError('Sedile incompatibile')
             self.market.resolve(self)
             if "next_grid" in data and "retiring" not in data:self.retirement_checked=True
             ricambio.september(self,"retiring" in data)
@@ -319,6 +334,7 @@ class Career(Offices):
         elif self.screen=='sign_sponsor':self.screen='sponsors'
         elif self.screen in ('ledger','staff','sponsors','bank'):self.screen='office'
         elif self.screen=='budget' and self.from_finance:self.action('ledger',0)
+        elif self.screen=='market' and self.market.table:market.talks(self,'talk_back',0)
         elif self.screen=='renew':self.screen='details'
         elif self.screen=='offer':self.screen='replace'
         elif self.screen in ('pilot','replace','budget','details','market'):self.screen='drivers'
@@ -579,6 +595,9 @@ class Career(Offices):
                 self.proposed=n
                 self.screen='offer'
         elif cmd=='swap':
+            if self.driver_totals[3]&3:
+                self.message='Gerarchia già firmata per la prossima stagione'
+                return
             self.reset_gp()
             self.pair.reverse()
             self.store()
