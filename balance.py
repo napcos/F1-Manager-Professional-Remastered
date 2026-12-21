@@ -14,9 +14,9 @@ def accounts(a):
     mech+=staff_mech
     pil+=sum(b+t for _,_,b,t in c.prizes.values())
     sponsor=a.finance.sponsors[c.sponsor[0]][0] if c.sponsor else 'Sponsor'
-    left=[(101,'Banca',c.initial,None),(121,'Merchandising',0,None),(143,'Premi',sum(r[1] for r in c.prizes.values()),6),
+    left=[(101,'Banca',c.initial+c.credit(),10),(121,'Merchandising',0,None),(143,'Premi',sum(r[1] for r in c.prizes.values()),6),
           (164,sponsor,inc,0),(325,'Altri sponsor',0,None),(347,'Deficit',max(0,-c.balance),4)]
-    right=[(101,'Banca',0,None),(121,'Merchandising',0,None),(141,'Costruzioni',sum(v for _,v in c.construction),7),
+    right=[(101,'Banca',c.paid(),11),(121,'Merchandising',0,None),(141,'Costruzioni',sum(v for _,v in c.construction),7),
            (152,'Gestione',sum(v for _,v in c.fees)+c.running_cost(),8),(183,'Modulo vettura',sum(v for _,v in c.drawings),9),(194,'Parti vettura',c.spent-sum(v for _,v in c.fees+c.dismissals+c.construction+c.drawings),5),
            (205,'Materiali',0,None),(216,'Trasporto',0,None),(227,'Gomme',0,None),
            (238,'Carburante',0,None),(249,'Motori',0,None),(265,'Piloti',pil,1),
@@ -73,9 +73,11 @@ def draw(a,W,H):
             if key==details:
                 d.rectangle(region,fill='#754622')
                 text(51,205,label,10,width=136,color='#ffc970')
-                if field==6:
+                if field in (6,10,11):
                     for m in range(1,13):
                         earned=sum(r[1] for r in a.cash.prizes.values() if r[0]==m)
+                        if field==10:earned=c.credit(m)+(c.initial if m==1 else 0)
+                        if field==11:earned=c.bank_month(m) if c.first<=m<c.first+len(c.rows) else 0
                         if earned:
                             text(51,223+12*(m-1),MONTHS[m-1][:3],8.8)
                             text(191,223+12*(m-1),amount(earned),9,'rm',106)

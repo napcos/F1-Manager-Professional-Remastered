@@ -11,8 +11,29 @@ def end(m,year=1997):
 def next_month(day):
     return day.month+int(day==end(day.month,day.year))
 
+def first_payment(stamp):
+    day=date.fromisoformat(stamp)
+    return 12*day.year+next_month(day)
+
 class Cash:
-    def __init__(self,a,state=None):
+    def __init__(self,a,state=None,loans=None):
+        self.loans=[] if loans is None else loans
+        if type(self.loans)!=list:raise ValueError('Prestiti')
+        deadlines=[]
+        previous='1997-01-01'
+        for row in self.loans:
+            if type(row)!=list or len(row)!=4:raise ValueError('Prestito')
+            stamp,principal,years,rate=row
+            if (type(stamp)!=str or not previous<=stamp<=a.season.today.isoformat()
+                or date.fromisoformat(stamp).isoformat()!=stamp
+                or any(type(v)!=int for v in row[1:]) or not 1000<=principal<=20000000
+                or principal%1000 or not 1<=years<=5 or not 7<=rate<=28):
+                raise ValueError('Condizioni prestito')
+            start=first_payment(stamp)
+            deadlines=[d for d in deadlines if d>start]
+            if len(deadlines)>=25:raise ValueError('Troppi prestiti')
+            deadlines.append(start+12*years)
+            previous=stamp
         self.year=a.season.today.year
         self.orders=a.orders
         self.builds=a.builds
@@ -110,15 +131,34 @@ class Cash:
         costs=sum(sum(r) for k,r in self.staff_prizes.items() if self.prizes[k][0]<=m)
         return sum(inc-bonus-title for month,inc,bonus,title in self.prizes.values() if month<=m)-costs
 
+    def active_loans(self):
+        current=12*self.year+self.first+len(self.rows)
+        for row in self.loans:
+            remaining=first_payment(row[0])+12*row[2]-current
+            if remaining>0:
+                yield row,remaining,native.bank_payment(*row[1:])
+
+    def bank_month(self,m):
+        return sum(native.bank_payment(*row[1:]) for row in self.loans
+                   if 0<=12*self.year+m-first_payment(row[0])<12*row[2])
+
+    def credit(self,month=None):
+        return sum(row[1] for row in self.loans if int(row[0][:4])==self.year
+                   and (month is None or int(row[0][5:7])==month))
+
+    def paid(self,through=12):
+        return sum(self.bank_month(m) for m in range(self.first,min(through+1,self.first+len(self.rows))))
+
     @property
     def balance(self):
-        return self.gross-self.spent+self.sport()
+        return self.gross-self.spent+self.sport()+self.credit()-self.paid()
 
     def net_row(self,m):
         row=self.rows[m-self.first].copy()
         row[-1]-=sum(n*price for stamp,_,n,price,_ in self.orders if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
         row[-1]-=sum(cost for stamp,cost in self.fees+self.repairs+self.dismissals+self.construction+self.drawings if stamp[:4]==str(self.year) and date.fromisoformat(stamp)<end(m,self.year))
-        row[-1]+=self.sport(m)
+        row[-1]+=self.sport(m)-self.paid(m)
+        row[-1]+=sum(r[1] for r in self.loans if int(r[0][:4])==self.year and date.fromisoformat(r[0])<end(m,self.year))
         self.add_bonuses(row,m)
         return row
 
@@ -165,7 +205,7 @@ class Cash:
             terms.extend((deal[4] if deal else a.eco.drivers[who].annual,rate,years))
             slots.append((who,years))
         values=list(native.contract_summary([m,self.annual(a,m),self.balance,*wages,*terms]))
-        values[2]-=sum(self.management(j) for j in range(m,13))
+        values[2]-=sum(self.management(j)+self.bank_month(j) for j in range(m,13))
         values[3]+=a.driver_totals[1]
         values[4]+=a.driver_totals[2]
         return wages,slots,tuple(values)
@@ -190,7 +230,7 @@ class Cash:
             return ['Periodo precedente alla gestione di cassa.','Nessun movimento retroattivo.']
         inc,pil,mech,eng,saldo=self.net_row(m)
         return ['Sponsor   +'+money(inc),'Piloti   −'+money(pil),
-                'Meccanici e ingegneri   −'+money(mech+eng),'Gestione   −'+money(self.management(m)),'Saldo   '+money(saldo)]
+                'Meccanici e ingegneri   −'+money(mech+eng),'Gestione   −'+money(self.management(m)),'Saldo   '+money(saldo)]+(['Rate banca   −'+money(self.bank_month(m))] if self.bank_month(m) else [])
 
 def draw(a,btn,txt,d,rect,out):
     f=a.finance
@@ -247,27 +287,29 @@ def draw(a,btn,txt,d,rect,out):
     txt(90,224,'CASSA   /   '+a.season.today.strftime('%d.%m.%Y'),22,gold)
     txt(474,224,money(c.balance),29,gold if c.balance>=0 else '#ff8573')
     txt(1340,224,'Sponsor   •   '+(f.sponsors[c.sponsor[0]][0] if c.sponsor else 'Nessun contratto'),20,width=470,anchor='rm')
-    xs=[359,508,658,810,962,1111,1340]
+    xs=[338,474,610,746,882,1018,1154,1340]
     txt(90,284,'Mese',18,gold)
-    for x,label in zip(xs,['Sponsor','Premi GP','Piloti','Meccanici','Ingegneri','Gestione','Saldo']):
+    for x,label in zip(xs,['Sponsor','Premi GP','Piloti','Meccanici','Ingegneri','Gestione','Rate','Saldo']):
         txt(x,284,label,18,gold,180,'rm')
     for j in range(len(c.rows)):
         row=c.net_row(c.first+j)
         row.insert(-1,c.management(c.first+j))
+        row.insert(-1,c.bank_month(c.first+j))
         row.insert(1,sum(v for month,v,_,_ in c.prizes.values() if month==c.first+j))
         y=321+j*28
         if j%2==0:d.rectangle(rect(82,y-13,1270,26),fill='#21202c')
         txt(90,y,MONTHS[c.first+j-1],17)
         for k,(x,v) in enumerate(zip(xs,row)):
-            txt(x,y,('−' if k in (2,3,4,5) else '')+money(v),17,gold if k==6 else 'white',215 if k==6 else 143,'rm')
+            txt(x,y,('−' if k in (2,3,4,5,6) else '')+money(v),17,gold if k==7 else 'white',180 if k==7 else 130,'rm')
     if not c.rows:txt(90,350,'Nessuna chiusura registrata. Gli stipendi vengono pagati a fine mese.',20)
     if m<=12:
         row=c.estimate(a,m)
-        row[-1]+=c.sport()-c.spent
+        row[-1]+=c.sport()-c.spent+c.credit()-c.paid()-c.bank_month(m)
         row.insert(-1,c.management(m))
+        row.insert(-1,c.bank_month(m))
         c.add_bonuses(row,m)
         row.insert(1,sum(v for month,v,_,_ in c.prizes.values() if month==m))
         txt(90,692,'Stima '+end(m,a.season.today.year).strftime('%d/%m'),18,gold)
         for k,(x,v) in enumerate(zip(xs,row)):
-            txt(x,692,('−' if k in (2,3,4,5) else '')+money(v),17,gold,215 if k==6 else 143,'rm')
+            txt(x,692,('−' if k in (2,3,4,5,6) else '')+money(v),17,gold,180 if k==7 else 130,'rm')
     else:txt(90,692,'Stagione conclusa',20,gold)

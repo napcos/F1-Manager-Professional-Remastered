@@ -66,6 +66,8 @@ class Finance:
         self.reset()
 
     def reset(self):
+        self.bank_amount,self.bank_years,self.bank_page=0,1,0
+        self.simulator=False
         self.order=list(range(85))
         self.selected=0
         self.planned=None
@@ -113,7 +115,35 @@ class Finance:
 
         return (result[0],result[1]+app.driver_totals[0]*app.months,*result[2:])
 
+    def offer(self,app):
+        from balance import accounts
+        income,expenses=[sum(row[2] for row in side[:-1]) for side in accounts(app)]
+        loans=list(app.cash.active_loans())
+        debt=sum(months*payment for _,months,payment in loans)
+        out=(native.M*3)()
+        native.bank_terms(self.bank_amount,self.bank_years,self.levels[app.team],len(loans),
+                          debt,income,expenses,app.cash.balance,out)
+        return (*out,loans,debt)
+
     def action(self,app,cmd,n):
+        if cmd=='bank':self.simulator=False
+        if cmd.startswith('bank_'):
+            if app.screen!='bank' or self.simulator:return
+            if cmd=='bank_sim':self.simulator=True
+            elif cmd=='bank_step':self.bank_amount=max(0,min(20000000,self.bank_amount+n*1000))
+            elif cmd=='bank_term':self.bank_years=max(1,min(5,self.bank_years+n))
+            elif cmd=='bank_page':self.bank_page+=n
+            elif cmd=='bank_accept':
+                rate,_,allowed,loans,_=self.offer(app)
+                if not allowed:return
+                app.cash.loans.append([app.season.today.isoformat(),self.bank_amount,self.bank_years,rate])
+                try:app.store()
+                except Exception:
+                    app.cash.loans.pop()
+                    raise
+                self.bank_page=len(loans)//5
+                self.bank_amount=0
+            return
         if cmd in ('sponsors','ledger','staff','bank'):
             app.screen=cmd
         elif cmd=='principal':self.principal=max(0,min(20000000,self.principal+n*250000))
@@ -160,6 +190,47 @@ def draw_finance(app,btn,txt,d,rect,out):
             d.polygon(pts,fill='#ffb645' if j<f.sponsors[i][1] else '#55565c')
     for j,(label,cmd) in enumerate([('Sponsor','sponsors'),('Personale','staff'),('Banca','bank'),('Preventivo','ledger')]):
         btn(62+332*j,177,317,51,label,cmd,active=app.screen==cmd)
+    if app.screen=='bank' and not f.simulator:
+        rate,payment,allowed,loans,debt=f.offer(app)
+        gold='#ffcb66'
+        box(62,250,600,432)
+        box(682,250,695,432)
+        txt(90,287,'RICHIESTA DI PRESTITO',23,gold)
+        txt(90,340,'Importo',21)
+        txt(630,340,money(f.bank_amount),25,anchor='rm')
+        for j,n in enumerate((-1000,-100,-1,1,100,1000)):
+            btn(87+93*j,375,85,46,('+' if n>0 else '−')+{1:'1.000',100:'100mila',1000:'1 mln'}[abs(n)],'bank_step',n,sz=16)
+        txt(90,466,'Durata in anni',21)
+        btn(393,443,65,46,'−','bank_term',-1)
+        txt(515,466,str(f.bank_years),23,anchor='mm')
+        btn(571,443,65,46,'+','bank_term',1)
+        for j,(name,value) in enumerate([('Tasso annuo',str(rate)+' %'),('Rata mensile',money(payment)),
+                                         ('Interessi totali',money(payment*12*f.bank_years-f.bank_amount))]):
+            txt(90,526+j*40,name,20)
+            txt(630,526+j*40,value if allowed else '—',21,gold,300,'rm')
+        status='Offerta disponibile' if allowed else 'Richiesta respinta' if f.bank_amount else 'Seleziona un importo'
+        txt(90,650,status,20,gold)
+        if allowed:btn(388,627,248,46,'Accetta prestito','bank_accept',sz=19)
+        txt(710,287,'PRESTITI IN CORSO   '+str(len(loans))+' / 25',23,gold)
+        txt(710,336,'Cassa',20)
+        txt(1348,336,money(app.cash.balance),23,anchor='rm')
+        txt(710,379,'Totale rate residue',20)
+        txt(1348,379,money(debt),23,gold,320,'rm')
+        xs=[825,1000,1090,1180,1348]
+        for x,label in zip(xs,['Data','Capitale','Tasso','Mesi','Rata']):
+            txt(x,432,label,18,gold,anchor='rm')
+        last=max(0,(len(loans)-1)//5)
+        f.bank_page=max(0,min(last,f.bank_page))
+        start=5*f.bank_page
+        for j,((stamp,principal,_,r),months,due) in enumerate(loans[start:start+5]):
+            for x,v,w in zip(xs,['.'.join(stamp.split('-')[::-1]),money(principal),str(r)+'%',str(months),money(due)],[120,170,85,85,164]):
+                txt(x,469+j*33,v,18,'white',w,'rm')
+        if not loans:txt(710,488,'Nessun prestito in corso.',20)
+        if f.bank_page:btn(710,627,156,43,'Precedenti','bank_page',-1,sz=18)
+        if f.bank_page<last:btn(1190,627,156,43,'Successivi','bank_page',1,sz=18)
+        btn(62,704,362,54,'Simulatore','bank_sim')
+        txt(1372,731,'Le rate vengono addebitate a fine mese.',20,gold,880,'rm')
+        return
     if app.screen=='bank':
         box(62,250,650,415)
         box(731,250,646,415)
@@ -180,7 +251,7 @@ def draw_finance(app,btn,txt,d,rect,out):
             txt(762,y,label,21)
             txt(1346,y,money(val),23,gold if j==3 else 'white',anchor='rm')
         btn(62,704,362,54,'Azzera prestito','clear_loan')
-        txt(1372,731,'Ipotesi di gioco senza accrediti o addebiti.',20,'#ffc079',880,'rm')
+        btn(1015,704,362,54,'Torna alla banca','bank')
     elif app.screen=='sponsors':
         for j,label in enumerate(['Nome','Forza','Interesse']):
             btn(62+216*j,245,206,42,label,'sort_by',j,f.sort==j,18)

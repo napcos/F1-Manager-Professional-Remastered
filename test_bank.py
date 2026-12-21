@@ -25,6 +25,7 @@ with tempfile.TemporaryDirectory() as t:
     click('phone')
     click('bank')
     assert a.screen=='bank' and not a.desk.dialog
+    click("bank_sim")
     click('principal',1)
     click('duration',1)
     click('rate',1)

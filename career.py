@@ -85,6 +85,7 @@ class Career(Offices):
 
     def snapshot(self):
         state={'cash':self.cash.snapshot(),'staff_changes':self.engineers.changes,'market':self.market.history,'renewals':self.contracts.signed,'version':VERSION,'team':self.team,'pair':self.pair,'production':self.production,'forecast':self.forecast,'date':self.season.today.isoformat(),'read_mail':sorted(self.mail.read)}
+        if self.cash.loans:state["loans"]=self.cash.loans
         state["manufacturing"]=production.snapshot(self)
         if self.builds:state['builds']=self.builds
         if self.debuts:state["debuts"]=self.debuts
@@ -177,7 +178,7 @@ class Career(Offices):
                 raise ValueError('Attesa piloti')
             self.driver_deals=data.get('driver_deals',[])
             self.driver_totals=native.driver_roster(self.season.today.year,self.driver_deals)
-            self.cash=cash.Cash(self,data.get("cash"))
+            self.cash=cash.Cash(self,data.get("cash"),data.get("loans"))
             meccanici.restore(self,data.get('mechanics'))
             if 'morale' in data:
                 self.morale=native.departments(data['morale'])
@@ -516,7 +517,7 @@ class Career(Offices):
             self.refresh()
             self.screen='home'
             self.focus=0
-        elif cmd in ('bank','principal','duration','rate','clear_loan','save_forecast','ledger','staff','sponsors','sponsor','sort_by','turn','days','plan','clear_plan','go_budget'):
+        elif cmd.startswith('bank_') or cmd in ('bank','principal','duration','rate','clear_loan','save_forecast','ledger','staff','sponsors','sponsor','sort_by','turn','days','plan','clear_plan','go_budget'):
             self.from_finance=False
             self.finance.action(self,cmd,n)
         elif cmd=='focus':

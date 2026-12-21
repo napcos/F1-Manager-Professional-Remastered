@@ -83,6 +83,8 @@ def save(path,state,pairs=None):
 
 M=c.c_int64
 MP=c.POINTER(M)
+bank_payment=bind("installment354",M,I,I,I)
+bank_terms=bind("bank354",None,I,I,I,I,M,M,M,M,MP)
 generated_salary=bind('generated_pay',I,I,I,I,I)
 draw_salary=bind('draw_salary',I,c.POINTER(c.c_uint32),I,I)
 _costs=bind('driver_costs',None,MP,I,I,MP)

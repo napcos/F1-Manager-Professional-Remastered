@@ -91,6 +91,7 @@ def advance(a,year):
     m['dimensions']=[[min(x,y) for x,y in zip(row,cap)] for row,cap in zip(a.dimensions,a.proposal[1])]
     if '6' not in deals:m.pop('cover',None)
     state=a.snapshot()
+    if a.cash.loans:state['loans']=[row for row,_,_ in a.cash.active_loans()]
     if a.driver_deals:state['driver_deals']=[r for r in a.driver_deals if r[0]>=3 and r[3]>year]
     report['grid']=roster
     report["names"]=a.drivers.copy()

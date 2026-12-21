@@ -107,3 +107,39 @@ extern "C" int screen_present(Screen* s){
     SDL_RenderPresent(s->renderer);
     return s->previous!=nullptr;
 }
+
+// Prestiti: annualità costante, addebito mensile in unità intere.
+extern "C" int64_t installment354(int principal,int years,int rate){
+    if(principal<=0 || principal>20000000 || years<1 || years>5 || rate<7 || rate>28) return 0;
+    const float factor=float(1.L+rate*.01L);
+    float power=factor;
+    for(int i=1;i<years;i++) power*=factor;
+    const float annual=float(static_cast<long double>(principal)*power*(factor-1.L)/(power-1.L));
+    return int64_t(annual)/12;
+}
+
+extern "C" void bank354(int principal,int years,int level,int count,int64_t debt,
+                        int64_t income,int64_t expenses,int64_t cash,int64_t* out){
+    constexpr int groups[]={1,1,1,1,2,3,3,4,4,5,5};
+    const int group=groups[std::clamp(level,0,10)];
+    const auto deficit=std::max<int64_t>(0,expenses-income);
+    const auto surplus=std::max<int64_t>(0,income-expenses);
+    const auto liability=debt+deficit+std::max<int64_t>(0,-cash);
+    auto percent=[&](int k){return int64_t(float((income+deficit)*.01L*k));};
+    int band=1;
+    if(!liability) band=surplus>percent(10)?1:surplus>percent(5)?2:3;
+    else if(surplus>liability) band=4;
+    else {
+        band=5;
+        while(band<10 && liability-surplus>=percent(10*(band-4))) ++band;
+    }
+    const int gap=band-group;
+    int grade=gap<=0?1:gap==1?2:gap<=3?3:gap==4?4:5;
+    const auto limit=percent(20);
+    const auto ratio=limit>0?(principal+debt)/limit:5;
+    grade=years==5?5:int(std::min<int64_t>(5,grade+std::max(0,years-2)+ratio));
+    const int rate=std::min(28,5+2*grade+years-1+count);
+    out[0]=rate;
+    out[1]=installment354(principal,years,rate);
+    out[2]=out[1]>0 && principal%1000==0 && count<25 && (grade<5 || ratio==0);
+}
