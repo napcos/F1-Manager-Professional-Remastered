@@ -297,7 +297,7 @@ def driver_roster(year,rows):
     return out[:]
 
 _track_test=bind('collaudo345',I,I,I,P)
-_develop=bind('sviluppo345',I,I,I,I,P)
+_develop=bind('sviluppo346',I,I,I,I,I,P)
 def track_test(driver,intelligence,rows):
     if len(rows)!=9:raise ValueError('Posizioni di montaggio')
     buf=(I*27)(*(n for row in rows for n in row))
@@ -305,6 +305,23 @@ def track_test(driver,intelligence,rows):
     if count<0:raise ValueError('Collaudo non valido')
     return count,[buf[i+1:i+3] for i in range(0,27,3)]
 
-def develop(points,used,grade):
+def develop(points,used,grade,level=5):
     out=(I*2)()
-    if _develop(points,used,grade,out):return out[:]
+    if _develop(points,used,grade,level,out):return out[:]
+
+design_cost=bind('costo346',I,I)
+_tunnel=bind('galleria346',I,S,I,P,I,I,P)
+_wind_research=bind('ricerca346',I,S,I,I,P,P)
+def tunnel(data,bonus,front,rear):
+    out=(c.c_double*5)()
+    if len(bonus)!=9 or not _tunnel(data,len(data),(I*9)(*bonus),front,rear,out):
+        raise ValueError('Assetto in galleria non valido')
+    return out[:]
+
+def wind_research(data,level,ids,points):
+    if len(ids)!=18 or len(points)>18 or any(not 0<=i<=len(points) for i in ids):
+        raise ValueError('Progetti in galleria non validi')
+    buf=(I*18)(*points)
+    gain=_wind_research(data,len(data),level,(I*18)(*ids),buf)
+    if gain<0:raise ValueError('Dati della galleria non validi')
+    return gain,buf[:len(points)]

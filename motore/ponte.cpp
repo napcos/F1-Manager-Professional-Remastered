@@ -71,7 +71,7 @@ extern "C" int garage320(const int* tipi,int n,int* montati,int autoId,int tipo,
 extern "C" int tecnica323(const char* dati,int n,unsigned seme,int mesi,int team,int anni,
                           const int* livelli,int* limiti,float* rivali) noexcept {
  using namespace officina;
- if(!dati||n!=552||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
+ if(!dati||(n!=552&&n!=576)||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
  try {
   Bytes b(2128586,0);
   for(int p:{0xcc40,0xcf30,0xcfa0,0xd00c,0xf410,0xf460,0xf4b0}){
@@ -106,10 +106,7 @@ extern "C" int tecnica323(const char* dati,int n,unsigned seme,int mesi,int team
 }
 
 namespace officina {
-static auto prepara325(const Bytes& b,const Circuito& c,const Bytes& m,const Bytes& f,const Bytes& t,
-                       int team,int driver,const int* setup,const int* bonus){
-  int off=driver*568,k=team*1212,id=driver+1;
-  Motore mot(m,int(le(t,k+68))-1,le(t,k+336));
+static auto componenti346(const int* bonus){
   DatiAuto autoTest;autoTest.regolazione=12;
   int delta=0,i=0;
   for(int tipo:{2,3,14,16,15,11,13,12,6}){
@@ -117,6 +114,13 @@ static auto prepara325(const Bytes& b,const Circuito& c,const Bytes& m,const Byt
    autoTest.parti[tipo]=Elemento{1000-35*q,{60+q,50-q,60+q,2200}};
    delta-=35*q;
   }
+  return std::make_pair(autoTest,delta);
+}
+static auto prepara325(const Bytes& b,const Circuito& c,const Bytes& m,const Bytes& f,const Bytes& t,
+                       int team,int driver,const int* setup,const int* bonus){
+  int off=driver*568,k=team*1212,id=driver+1;
+  Motore mot(m,int(le(t,k+68))-1,le(t,k+336));
+  auto [autoTest,delta]=componenti346(bonus);
   int massa=int(le(t,k+332))+1000*int(le(f,off+116))+delta;
   Dinamica x(c,mot,le(f,off+168),le(f,off+176),le(f,off+196),massa);
   auto lettura=x.assetto(Galleria(b),autoTest,setup[0],setup[1]);
@@ -546,12 +550,65 @@ extern "C" int collaudo345(int driver,int intelligence,int* rows) noexcept {
  }catch(...){return -1;}
 }
 
+// Un livello di progetto equivale provvisoriamente a dieci passi sul primo asse.
+extern "C" int costo346(int level) noexcept {
+ if(level<1||level>5)return 0;
+ return officina::Versioni::costo({0,0,0,0},{10,0,0,0},level);
+}
 // Traduzione provvisoria nella scala 1–5 dei preventivi di produzione.
-extern "C" int sviluppo345(int points,int used,int grade,int* out) noexcept {
+extern "C" int sviluppo346(int points,int used,int grade,int level,int* out) noexcept {
  using namespace officina;
  if(!out||grade<1||grade>=5||used<0||used>points||points>160||
     !Collaudo::candidato(points,used,true,true,true))return 0;
- out[0]=std::min(points,used+30);
+ int cost=costo346(level);
+ if(!cost||(points-used<cost&&points<160))return 0;
+ out[0]=std::min(points,used+cost);
  out[1]=grade+1;
  return 1;
+}
+
+extern "C" int galleria346(const char* data,int n,const int* bonus,int front,int rear,double* out) noexcept {
+ using namespace officina;
+ if(!data||n!=94944||!bonus||!out||front<0||front>90||rear<0||rear>90)return 0;
+ try {
+  Bytes b(2128586,0);
+  for(int p:{0xf594,0x4728,0x4774,0x4760,0x4754}){
+   b.replace(0x1ee600+p,8,data,8);data+=8;
+  }
+  auto r=Galleria(b).prova(calcola(componenti346(bonus).first),front,rear);
+  out[0]=r.carico;out[1]=r.resistenza;out[2]=r.graficoStabilita/1000.;
+  out[3]=r.insieme[0];out[4]=r.insieme[1];
+  return 1;
+ }catch(...){return 0;}
+}
+
+// Due vetture possono condividere il progetto, anche con matricole diverse.
+extern "C" int ricerca346(const char* data,int n,int level,const int* ids,int* points) noexcept {
+ using namespace officina;
+ if(!data||n!=576||!ids||!points)return -1;
+ try {
+  Bytes exe(2128586,0);
+  exe.replace(620032+0x13435,24,data+552,24);
+  RegistroProve reg;
+  RegistroProve::Turno cars[2]{};
+  constexpr int types[]={2,3,14,16,15,11,13,12,6};
+  int slots[18]{};
+  for(int j=0;j<18;++j){
+   int id=ids[j],type=types[j%9];
+   if(!id)continue;
+   if(id<1||id>18||(slots[id-1]&&slots[id-1]!=type))return -1;
+   slots[id-1]=type;
+   int value=points[id-1];
+   if(value<0||value>160)return -1;
+   reg.totali[{type,id}]=value;
+   cars[j/9].montati[type]=id;
+  }
+  Collaudo::coppia(reg,cars[0],cars[1],exe,level);
+  int gain=0;
+  for(auto& e:reg.storico){
+   points[e.progetto-1]+=e.punti;
+   gain+=e.punti;
+  }
+  return gain;
+ }catch(...){return -1;}
 }

@@ -528,7 +528,10 @@ class Career(Offices):
             self.department=0
         elif cmd=='department':
             self.department=n
+            if n==3:prove.wind_action(self,'wind_reset',0)
             if n==6:self.test_result=None;self.test_note=''
+        elif self.screen=='factory' and self.department==3 and cmd.startswith('wind_'):
+            prove.wind_action(self,cmd,n)
         elif self.screen=='factory' and self.department==6 and cmd.startswith('test_'):
             prove.action(self,cmd,n)
         elif cmd=='part':self.part=n

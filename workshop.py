@@ -68,6 +68,8 @@ def draw(skin,a,W,H):
             text(1338,533,str(sum(a.production)),25,gold,'rm')
             btn(px,578,343,53,'Piano di produzione','department',1)
         else:
+            import prove
+            prove.wind_draw(a,text,btn,gold,panel)
             btn(px,506,343,53,'Assetto e prove','department',6)
             btn(px,578,343,53,'Apri progettazione','department',2)
     elif k==2:
@@ -87,14 +89,15 @@ def draw(skin,a,W,H):
         people(1 if k==1 else 0,1000,230)
         import prove
         key,points,used,upgrade=prove.development(a,a.part)
-        text(1000,497,'ESPERIENZA IN PISTA',17,gold)
+        cost=prove.native.design_cost(prove.engineer(a,0))
+        text(1000,497,'ESPERIENZA PROGETTO',17,gold)
         text(1000,537,f'{points}/160  •  Disponibili {points-used}' if key else 'Nessun progetto conforme',21)
-        if upgrade:btn(1000,568,344,54,'Evolvi al livello '+str(upgrade[1]),'develop')
+        if upgrade:btn(1000,568,344,54,f'Evolvi al livello {upgrade[1]} • {upgrade[0]-used} pt','develop')
         elif key:
-            reason='Servono 30 punti disponibili'
+            reason=f'Servono {cost} punti disponibili' if cost else 'Assegna un progettista'
             if a.designs[a.part][1]>source_spec(a,a.part)[3][1]:reason='Nuova revisione da produrre'
             elif source_spec(a,a.part)[3][2]==5:reason='Livello massimo'
-            elif points-used>=30:reason='Verifica le misure del progetto'
+            elif cost and points-used>=cost:reason='Verifica le misure del progetto'
             text(1000,594,reason,18,gold,width=346)
     else:
         for i,name in enumerate(('Vettura 1','Vettura 2','Muletto')):

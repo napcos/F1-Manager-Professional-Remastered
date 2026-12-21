@@ -18,6 +18,7 @@ def restore(a,settings):
     a.test_result=None
     a.test_reference={}
     a.test_seat=0
+    wind_action(a,'wind_reset',0)
     a.test_note=''
     a.research=settings.get('research',{})
     valid={project(a,j) for j in range(len(a.orders))}
@@ -42,7 +43,7 @@ def development(a,i):
     if k:
         source=a.specs[u.lotto][3]
         if a.designs[i][1]<=source[1] and a.dimensions[i]==a.lots[u.lotto]:
-            upgrade=native.develop(points,used,source[2])
+            upgrade=native.develop(points,used,source[2],engineer(a,0))
     return k,points,used,upgrade
 
 def upgrade(a,i):
@@ -174,3 +175,85 @@ def draw(a,text,btn,gold,panel):
         text(1076,370,'Seleziona Simula 3 giri' if a.test_result is None else 'Prova non riuscita',24,'white','mm')
     text(813,589,a.test_note or 'Il collaudo aggiorna i progetti dei pezzi montati.',18,gold,width=525)
     text(813,621,'Simula 3 giri lascia invariati data e progetti.',17,width=520)
+
+def engineer(a,department):
+    who=a.engineers.heads[department]
+    return a.engineers.people[who].rating if who is not None else 0
+
+def wind_session(a):
+    s=a.season
+    level=engineer(a,2)
+    if not level:return 'Assegna un ingegnere al reparto aerodinamica.'
+    if s.today==s.end or any(0<=(day-s.today).days<=3 for day in s.dates):
+        return 'Sessione sospesa durante la preparazione e il GP.'
+    if a.cargo and (a.cargo['away'] or any(a.cargo['cars'][:2])):
+        return 'Le vetture devono essere in sede.'
+    units=warehouse(a)
+    projects={}
+    ids=[]
+    for car in range(2):
+        if sinistri.faults(a,car):return f'Ripara la vettura {car+1} prima della prova.'
+        for uid in a.fitted[car]:
+            k=None
+            if uid:
+                j=units[uid-1].lotto
+                k=eligible(a,j)
+                if not k and a.lots[j]:return 'Sostituisci i pezzi fuori regolamento.'
+            ids.append(projects.setdefault(k,len(projects)+1) if k else 0)
+    if not projects:return 'Monta un componente prodotto dalla scuderia.'
+    rows=[a.research.get(k,[0,0]) for k in projects]
+    gain,values=native.wind_research(a.tables,level,ids,[r[0] for r in rows])
+    if not gain:return 'Esperienza massima raggiunta per i progetti montati.'
+    a.research.update((k,[v,r[1]]) for k,v,r in zip(projects,values,rows))
+    day=s.today
+    a.mail.advance(a,1)
+    return f'{day:%d.%m.%Y}   •   +{gain} punti complessivi sui progetti montati'
+
+def wind_action(a,cmd,n):
+    if cmd=='wind_day':
+        a.wind_note=wind_session(a)
+        return
+    a.wind_note=''
+    if cmd=='wind_apply':
+        row=a.setups.setdefault(key(a),list(BASE))
+        row[:2]=a.wind_angles
+        a.test_result=None
+        a.store()
+        a.wind_note='Ali salvate per questa vettura e questo circuito.'
+    elif cmd=='wind_adjust' and 0<=n<4:
+        i=n//2
+        a.wind_angles[i]=max(0,min(90,a.wind_angles[i]+(5 if n%2 else -5)))
+    elif cmd in ('wind_gp','wind_car','wind_reset'):
+        if cmd=='wind_gp':a.test_gp=(a.test_gp+n)%17
+        if cmd=='wind_car':a.test_car=1-a.test_car
+        a.wind_angles=list(a.setups.get(key(a),BASE)[:2])
+
+def wind_draw(a,text,btn,gold,panel):
+    panel(485,136,880,522)
+    btn(510,153,62,44,'‹','wind_gp',-1)
+    text(763,175,a.pages[0][a.test_gp],23,gold,'mm',360)
+    btn(954,153,62,44,'›','wind_gp',1)
+    btn(1050,153,286,44,f'Vettura {a.test_car+1}   ›','wind_car')
+    saved=a.setups.get(key(a),BASE)
+    scores=parts(a)
+    old=native.tunnel(a.lap_data,scores,*saved[:2])
+    new=native.tunnel(a.lap_data,scores,*a.wind_angles)
+    for i,name in enumerate(('Ala anteriore','Ala posteriore')):
+        x=512+i*425
+        text(x,244,name,20)
+        btn(x+158,222,62,44,'−','wind_adjust',2*i)
+        text(x+270,244,f'{a.wind_angles[i]}°',22,gold,'mm')
+        btn(x+319,222,62,44,'+','wind_adjust',2*i+1)
+    for x,label in zip((965,1140,1310),('SALVATO','PROVA','VARIAZIONE')):
+        text(x,300,label,16,gold,'rm')
+    for j,label in enumerate(('Carico','Resistenza','Stabilità','Carico anteriore','Carico posteriore')):
+        y=333+31*j
+        text(515,y,label,19)
+        text(965,y,f'{old[j]:.2f}',19,'white','rm')
+        text(1140,y,f'{new[j]:.2f}',19,gold,'rm')
+        text(1310,y,f'{new[j]-old[j]:+.2f}',19,'white','rm')
+    btn(511,487,190,49,'Ripristina','wind_reset')
+    btn(712,487,258,49,'Applica ali','wind_apply')
+    btn(983,487,353,49,'Prova in galleria • 1 giorno','wind_day')
+    text(516,569,f'Tecnico  {engineer(a,2)}/5    •    La prova accredita esperienza ai pezzi delle due vetture.',18,width=804)
+    text(516,613,a.wind_note or 'Applica le ali per usare questi angoli nelle prove in pista e nel GP.',19,gold,width=800)
