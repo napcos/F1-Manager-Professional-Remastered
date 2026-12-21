@@ -149,8 +149,60 @@ def open_gp(a,gp):
     a.gp_page=0
     a.screen='weekend'
 
-def live(a,resume=False,driver=None):
+def pit_limit(a,i):
+    w=entry(a,a.cargo['gp'])
+    if stage(w)!=3:return 32
+    return remaining(w)[i]-sum(tank[8+i] for j,_,tank,*_ in a.cargo.get('pit_runs',[]) if j==i)
+
+def can_service(a,i):
+    c=a.cargo
+    if i not in (0,1) or 'solo' in c:return False
+    if 'parked' in c:return c['parked']==i
+    now,laps=progress(a)
+    return (a.samples[196]+now<a.samples[197] and a.targets[i] and
+            not a.samples[306+i] and not a.tank[6+i] and
+            laps[i]==len(crossings(a,i)) and laps[1-i]<len(crossings(a,1-i)) and
+            pit_limit(a,i)-laps[i]>=3)
+
+def service(a,i):
+    import partenza
+    c=a.cargo
+    if 'parked' not in c:
+        now,_=progress(a)
+        w=entry(a,c['gp'])
+        step=stage(w)
+        # Registra solo l'auto rientrata. La proiezione del compagno rimane provvisoria.
+        trial=simulation(a)
+        result,tank,hist=action(trial,'gp_run',step,'pit')
+        treni.init(a,(w or prepare(a,c['gp']))['rows'])
+        c['sets'][i]=trial.cargo['sets'][i]
+        best=next(r[1] for r in result if r[0]==a.pair[i])
+        tank[1-i::2]=[0]*5
+        h=hist[i]
+        c.setdefault('pit_runs',[]).append([i,best,tank,h['plan'][0],h['before'],h['after']])
+        c['parked']=i
+        c['live'][1+i]=0
+        c['prior_ms']=a.samples[881-i]
+        c['stagger']=[i,now,now]
+        if step==3:
+            v=plan(w)[:]
+            v[i]=min(v[i],pit_limit(a,i))
+            w['plan']=v
+        live(a,resume=True)
+    a.setup_origin='monitor_gp'
+    a.route_gp=False
+    a.boxcar=partenza.seats(a)[i]
+    a.screen='setup_gp'
+
+def simulation(a):
     import copy
+    trial=copy.copy(a)
+    trial.weekends=copy.deepcopy(a.weekends)
+    trial.cargo=copy.deepcopy(a.cargo)
+    trial.screen='ufficio_gp'
+    return trial
+
+def live(a,resume=False,driver=None):
     c=a.cargo
     a.gp_index=c['gp']
     w=entry(a,a.gp_index)
@@ -163,10 +215,7 @@ def live(a,resume=False,driver=None):
             if driver not in (0,1) or not totals[driver] or sinistri.faults(a,partenza.seats(a)[driver]):return
             c['solo']=driver
         c['live']=[1,0,0]
-    trial=copy.copy(a)
-    trial.weekends=copy.deepcopy(a.weekends)
-    trial.cargo=copy.deepcopy(c)
-    trial.screen='ufficio_gp'
+    trial=simulation(a)
     a.samples,a.tank,a.targets=action(trial,'gp_run',step,True)
     a.screen='monitor_gp'
     a.store()
@@ -189,7 +238,7 @@ def progress(a):
 def can_join(a,i):
     import partenza,sinistri
     c=a.cargo
-    if i not in (0,1) or c.get('solo')!=1-i:return False
+    if i not in (0,1) or (c.get('solo')!=1-i and c.get('parked')!=i):return False
     now,laps=progress(a)
     if not now or a.samples[196]+now>=a.samples[197]:return False
     if laps[1-i]>=len(crossings(a,1-i)):return False
@@ -200,8 +249,10 @@ def advance(a,cmd,n):
     c=a.cargo
     state=c['live']
     now,laps=progress(a)
+    if cmd=='pit_setup' and can_service(a,n):return service(a,n)
     if cmd=='start_driver' and can_join(a,n):
-        c.pop('solo')
+        c.pop('solo',None)
+        c.pop('parked',None)
         c['stagger']=[n,now,now]
         return live(a,resume=True)
     if cmd=='recall' and n in (0,1) and laps[n]<a.targets[n] and not state[n+1]:
@@ -253,6 +304,7 @@ def action(a,cmd,n,preview=False):
     if skip and a.engineers.heads[4] is None:stint=[0,0]
     if n<5:
         stint=[0 if sinistri.faults(a,car) else stint[i] for i,car in enumerate(partenza.seats(a))]
+        if 'parked' in c:stint[c['parked']]=0
         if 'solo' in c:stint[1-c['solo']]=0
     elif any(sinistri.faults(a,car) and w['rows'][i][18] for i,car in enumerate(partenza.seats(a))):
         partenza.action(a,'service_gp',0)
@@ -266,6 +318,7 @@ def action(a,cmd,n,preview=False):
         driver,delay,_=c['stagger']
         monitor.extend([0]*(882-len(monitor)))
         monitor[880+driver]=delay
+        monitor[881-driver]=c.get('prior_ms',0)
     for i in range(2):
         monitor[98*i]=c.get('style',[0,0])[i]
         monitor[98*i+1]=state[i+1]
@@ -275,10 +328,29 @@ def action(a,cmd,n,preview=False):
     if n==5:
         monitor[870:875]=[row[0] for row in a.crew[15:20]]
         monitor[875:877]=[a.finance.department_data[a.team][0],1]
+    completed=c.get('pit_runs',[])
+    if n==3:
+        for i,best,*_ in completed:
+            row=w['rows'][i]
+            if best and (not row[18] or best<row[18]):row[18]=best
     result=treni.run(a,w,phase,key,stint,tank,monitor)
     if n<5:
         stint=[tank[8+i] if monitor[306+i] else v for i,v in enumerate(stint)]
+        if preview=='pit':return result,tank,w['tyre_history'][key]
         if preview:return monitor,tank,stint
+        if completed:
+            history=w['qual_history'] if n==3 else w['practice_history'][key]
+            for i,best,report,number,before,after in completed:
+                pair=[None,None]
+                pair[i]=dict(plan=[number],before=before,after=after)
+                history.insert(-1,pair)
+                w.setdefault('reports',{}).setdefault(str(n),[]).append(report)
+                if n==3:w.setdefault('runs',[]).append(report[8:10])
+                elif best:
+                    line=next(r for r in result if r[0]==a.pair[i])
+                    line[1]=min(line[1] or best,best)
+            if n!=3:result.sort(key=lambda r:r[1] or 10**9)
+            for k in ('pit_runs','prior_ms','parked'):c.pop(k,None)
         for i,car in enumerate(partenza.seats(a)):
             if monitor[306+i]==2:
                 sinistri.crash(a,car,a.seed+gp*101+n*13+i+monitor[196])

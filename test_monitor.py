@@ -92,3 +92,47 @@ with tempfile.TemporaryDirectory() as tmp:
     assert w['runs']==[[12,2]] and weekend.remaining(w)==[0,10]
     assert w['rows'][0][18]>0 and w['rows'][1][18]==0
     print('Partenze sfalsate, passaggi, salvataggio e richiamo in qualifica OK')
+
+    a.start()
+    a.seed=1997
+    a.action('tick',0);a.action('tick',0);a.action('room',2);a.action('load_page',0)
+    click('depart');click('arrive');click('tactic')
+    for _ in range(5):click('laps',3)
+    click('live')
+    other=a.samples[98:196]
+    click('next_lap');click('next_lap')
+    now=weekend.progress(a)[0]
+    click('pit_setup',0)
+    assert a.screen=='setup_gp' and a.cargo['parked']==0
+    assert a.samples[98:196]==other
+    click('adjust',1);click('fuel',1);click('refuel');click('pit_laps',1)
+    click('tyres')
+    a.render(1280,720)
+    assert not any(cmd=='set' and n>=10 for *_,(cmd,n) in a.buttons)
+    click('set',1);click('back_tyres')
+    a.refresh();a.start(0)
+    assert a.screen=='monitor_gp' and a.targets==[0,8]
+    assert a.cargo['sets'][0]['plan'][0]==2 and a.setups['0'][0]==35
+    click('pit_setup');click('next_lap')
+    assert a.screen=='setup_gp' and weekend.progress(a)[1]==[0,4]
+    assert weekend.progress(a)[0]>now
+    now=weekend.progress(a)[0]
+    click('start_driver')
+    assert a.samples[98:196]==other and a.samples[880]==now
+    assert a.targets==[4,8] and a.tank[0]==4
+    a.refresh();a.start(0)
+    assert a.samples[98:196]==other
+    click('finish_live')
+    w=a.weekends['0']
+    assert [r[8:] for r in w['reports']['0']]==[[3,0],[4,8]]
+    h=w['practice_history']['0']
+    assert h[0][1] is None and h[1][0]['before']==h[0][0]['after']
+    assert h[1][0]['plan']==[2] and 'pit_runs' not in a.cargo
+    for n in (1,2):click('calendar');click('gp_run',n)
+    click('calendar');click('tactic');click('live');click('recall',1);click('next_lap')
+    click('pit_setup',1);click('pit_laps',1)
+    assert weekend.plan(w)==[12,10]
+    click('start_driver',1);click('finish_live')
+    assert w['runs']==[[0,2],[12,10]] and weekend.remaining(w)==[0,0]
+    assert weekend.stage(w)==4
+    print('Rientro, cambio treno, assetto, rifornimento e ripartenza OK')

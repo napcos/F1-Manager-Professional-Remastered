@@ -60,6 +60,25 @@ def restore(a,c):
                 v[0] not in (0,1) or not 0<v[1]<=v[2] or
                 weekend.elapsed(w,step)+c.get('wait_ms',0)+v[1]>=weekend.LIMITS[step]):
             raise ValueError('Uscita sfalsata')
+    if any(k in c for k in ('prior_ms','pit_runs','parked')):
+        runs=c.get('pit_runs')
+        prior=c.get('prior_ms')
+        if ('stagger' not in c or 'sets' not in c or type(runs)!=list or not runs or
+                type(prior)!=int or not 0<=prior<=c['stagger'][1] or
+                ('parked' in c and (type(c['parked'])!=int or c['parked']!=c['stagger'][0]))):
+            raise ValueError('Sosta in corso')
+        for run in runs:
+            if type(run)!=list or len(run)!=6:raise ValueError('Uscita box')
+            i,best,tank,num,before,after=run
+            if (type(i)!=int or i not in (0,1) or type(best)!=int or not 0<=best<4000000 or
+                    type(num)!=int or not 1<=num<=10 or type(tank)!=list or len(tank)!=10 or
+                    any(type(x)!=int or not 0<=x<=100000000 for x in tank) or
+                    any(tank[1-i::2]) or not 2<=tank[8+i]<=32 or
+                    any(type(row)!=list or len(row)!=10 or any(type(x)!=int or not 0<=x<=100 for x in row) for row in (before,after))):
+                raise ValueError('Rapporto uscita')
+        if step==3:
+            for i,total in enumerate(weekend.plan(w)):
+                if total+sum(r[2][8+i] for r in runs)>weekend.remaining(w)[i]:raise ValueError('Limite giri')
     state=c.get('live',[1,0,0])
     if type(state)!=list or len(state)!=3 or any(type(v)!=int or not 0<=v<=32 for v in state) or not state[0] or 1 in state[1:]:raise ValueError('Monitor')
     saved=c.get('saved_setup',{})
@@ -181,6 +200,17 @@ def action(a,cmd,n):
             choices=[0]+list(range(3,weekend.remaining(w)[i]+1))
             v[i]=choices[max(0,min(len(choices)-1,choices.index(v[i])+2*j-1))]
             w['plan']=v;a.store();return
+    if a.screen=='setup_gp' and 'parked' in c:
+        i=c['parked']
+        if cmd in ('setup','copy_setup'):return
+        if cmd=='pit_laps' and n in (0,1):
+            w=weekend.entry(a,c['gp'])
+            if weekend.stage(w)==3:
+                v=w['plan']
+            else:v=c.setdefault('practice',[3,3])
+            v[i]=max(3,min(weekend.pit_limit(a,i),v[i]+2*n-1))
+            a.store();return
+        if cmd=='next_lap' or (cmd=='start_driver' and n==i):return weekend.advance(a,cmd,n)
     if cmd=='route_gp' and a.screen=='setup_gp':
         a.route_gp=not getattr(a,'route_gp',False);return
     if cmd=='setup' and a.screen in ('garage_gp','setup_gp','tattica_gp') and n in range(3) and c['cars'][n]:
@@ -359,10 +389,13 @@ def draw(a,W,H):
             btn(265,409,110,24,'Indietro','route_gp')
             return out
         for i,x in enumerate((476,512,550)):
-            if c['cars'][i]:hit(x,6,32,31,'setup',i)
+            if 'parked' in c:
+                fill(x,6,32,31,dark)
+                text(x+16,21,'12T'[i],13,gold if i==car else '#737779')
+            elif c['cars'][i]:hit(x,6,32,31,'setup',i)
             else:fill(x,6,32,31,dark)
             if i==car:d.rectangle(box(x,6,32,31),outline='white',width=max(1,round(u*2)))
-            if i!=car and c['cars'][i]:btn(457,354+25*i,56,17,'Copia','copy_setup',i,size=9)
+            if 'parked' not in c and i!=car and c['cars'][i]:btn(457,354+25*i,56,17,'Copia','copy_setup',i,size=9)
         badge=a.skin.badges[a.team].resize((round(31*u),round(25*u)))
         out.paste(badge,xy(598,10))
         for k,y in enumerate((76,145,214)):
@@ -400,6 +433,21 @@ def draw(a,W,H):
         for y,label,cmd in ((351,'Carica','load_setup'),(374,'Salva','save_setup'),(403,'Predefinito','default_setup'),(432,'Indietro','return')):
             active=cmd!='load_setup' or str(car) in c.get('saved_setup',{})
             btn(531,y,100,20,label,cmd if active else None,color='#434647' if active else dark)
+        if 'parked' in c:
+            fill(416,340,110,88,dark)
+            text(471,347,'Nuova uscita',9,gold)
+            btn(420,354,24,22,'−','pit_laps',0)
+            text(470,365,f'{totals[driver]} giri',10,gold,width=48)
+            btn(496,354,24,22,'+','pit_laps',1)
+            active=weekend.can_join(a,driver)
+            btn(420,383,100,29,'Inizia' if active else 'Fine turno','start_driver' if active else None,driver,green if active else dark,12)
+            elapsed,laps=weekend.progress(a)
+            other=1-driver
+            fill(12,457,616,22,dark)
+            text(145,468,a.drivers[a.pair[other]],10,width=180)
+            text(290,468,f'Giro {laps[other]} / {c["live"][1+other] or a.targets[other]}',10,gold)
+            text(408,468,weekend.clock(a.samples[197]-a.samples[196]-elapsed),11)
+            btn(474,458,153,20,'Prossimo passaggio','next_lap')
         btn(425,432,100,20,'Percorso','route_gp')
         return out
     if page!='tattica_gp':stamp()
@@ -434,6 +482,8 @@ def draw(a,W,H):
             status='Serbatoio vuoto' if empty else 'Ai box' if lap==end else 'Rientro richiesto' if state[1+i] else 'Giro di uscita' if lap<=1 else 'In pista'
             if lap==end and a.samples[306+i]:status=('','Tempo scaduto','Incidente')[a.samples[306+i]]
             text(x+102,110,status,12,gold,190)
+            if weekend.can_service(a,i):
+                btn(x+25,250 if 'parked' in c else 295,155,28,'Assetto e gomme','pit_setup',i)
             if weekend.can_join(a,i):
                 btn(x+25,295,155,28,'Inizia','start_driver',i,green,12)
             if total and not lap and not empty:

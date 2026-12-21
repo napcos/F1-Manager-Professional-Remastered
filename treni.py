@@ -78,6 +78,7 @@ def open_page(a,origin):
 
 def action(a,cmd,n):
     if cmd=='back_tyres':a.screen=a.tyre_origin;return
+    if 'parked' in a.cargo and n//(3 if cmd=='slot' else 10)!=a.cargo['parked']:return
     if cmd=='slot':
         i,k=divmod(n,3)
         a.tyre_slot[i]=k
@@ -118,6 +119,9 @@ def draw(a,W,H):
         a.skin.panel(out,rect(x,128,630,550))
         driver=w['rows'][i][1] if w else a.pair[i]
         txt(x+315,164,a.drivers[driver],25,gold)
+        if a.cargo.get('parked',i)!=i:
+            txt(x+315,403,'In pista',25,gold)
+            continue
         slots=1+(w['rows'][i][17] if phase==2 else 0)
         for k in range(slots):
             name=('Partenza' if phase==2 else 'In pista') if k==0 else f'Sosta {k}'
