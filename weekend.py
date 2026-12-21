@@ -75,11 +75,9 @@ def prepare(a,gp):
 
                 score=prove.parts(a,source)
             else:
-                mass,down,drag,cycles=a.rivals[team]
-                q=max(-10,min(15,round((down-drag-12)/4+(530-mass)/3)))
-                score=[q]*9
+                score=[0]*9
                 setup=[25+5*((gp+team)%4),30+5*(team%3),9,2,100,0]
-            rows.append([team,driver,*setup,*score,1+(team+car+gp)%2,0])
+            rows.append([team,driver,*setup,*score,1+(team+car+gp)%2,0,*native.profile(a.rivals[team])])
     # Stessa pista per tutta la griglia. Il meteo segue la prima vettura.
     for row in rows:
         row[7]=rows[0][7]
@@ -94,8 +92,10 @@ def restore(data):
         if not isinstance(rows,list) or len(rows)!=24 or not isinstance(sessions,list) or not 1<=len(sessions)<=3:
             raise ValueError('Weekend incompleto')
         for r in rows:
-            if not isinstance(r,list) or len(r)!=19 or any(type(v)!=int for v in r) or not (0<=r[0]<19 and 0<=r[1]<59 and r[17] in (1,2) and 0<=r[18]<4000000):
+            if not isinstance(r,list) or len(r) not in (19,22) or any(type(v)!=int for v in r) or not (0<=r[0]<19 and 0<=r[1]<59 and r[17] in (1,2) and 0<=r[18]<4000000):
                 raise ValueError('Iscritto non valido')
+            if len(r)==22 and not (400000<=r[19]<=800000 and 0<r[20]<=100000 and 0<r[21]<=200000):
+                raise ValueError('Profilo vettura non valido')
             if not all(lo<=v<=hi for v,(lo,hi,_) in zip(r[2:8],(*prove.LIMITS[:4],(0,100,1),prove.LIMITS[5]))) or not all(-100-101**3*81*16<v<=-100 or -10<=v<=15 or (0<=v<1024*65*65 and v%1024<=655 and v%32<=15) for v in r[8:17]):
                 raise ValueError('Assetto non valido')
         ids={r[1] for r in rows}

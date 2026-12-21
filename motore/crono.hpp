@@ -19,13 +19,17 @@ struct Dinamica {
    if(!autoMontata.parti[tipo])throw invalid_argument("Configurazione aerodinamica incompleta");
   auto r=calcola(autoMontata);
   auto lettura=g.prova(r,angoloA,angoloB);
+  impostaLettura(lettura,r.indice30,angoloA,angoloB);
+  return lettura;
+ }
+ void impostaLettura(const Lettura& lettura,int stabilita,int angoloA,int angoloB){
+  if(pista.fine||pista.pos||ultimo)throw logic_error("Assetto consentito prima del via");
   auto nuovo=applica(origine,lettura);
   pilota(nuovo,attributoA,attributoB);
   check(nuovo.serie184.back()>0&&is_sorted(nuovo.serie184.begin(),nuovo.serie184.end()),"Curva non valida");
   profilo=nuovo;
-  indice30=r.indice30;mediaAli=(angoloA+angoloB)/2;montata=true;
+  indice30=stabilita;mediaAli=(angoloA+angoloB)/2;montata=true;
   motore.v=profilo.serie184;
-  return lettura;
  }
  Lettura daMontaggio(const Galleria& g,const Scorte& sc,Luogo autoScelta,
        const map<int,int>& masse,const map<int,Progetto>& progetti,DatiAuto parametri,int a,int b){

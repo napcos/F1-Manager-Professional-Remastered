@@ -39,6 +39,11 @@ int main(int argc,char** argv)try{
   cout.write(b.data()+0x1ee600+0xfe58+4,24*4);
   cout.write(b.data()+0x1ee600+0xd348,18*4);
   cout.write(b.data()+0x1ee600+0xcc84,54*4);
+  // I primi dodici profili sono già presenti nel blocco tecnico.
+  for(int p:{0xf410,0xf460})cout.write(b.data()+0x1ee600+p+13*4,7*4);
+  auto teams=d.get("DATA97_I/TEAMS.DAT");
+  check(teams.size()==19*1212,"Scuderie inattese");
+  for(int i=0;i<19;++i)cout.write(teams.data()+1212*i+332,4);
   return 0;
  }
  if(argc==3&&string(argv[2])=="--calendar"){

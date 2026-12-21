@@ -6,7 +6,7 @@ struct TecnicaIA {
  float carico,resistenza,rischio;
  int residuo;
  static TecnicaIA iniziale(const Bytes& b,int id,int indice,int lavoro){
-  check(b.size()==2128586&&id>=1&&id<=12&&indice>=1&&indice<=10&&lavoro>=40&&lavoro<=70,"Profilo IA");
+  check(b.size()==2128586&&id>=1&&id<=19&&indice>=1&&indice<=10&&lavoro>=40&&lavoro<=70,"Profilo IA");
   auto leggi=[&](int p,int i){auto u=le(b,0x1ee600+p+4*i);float v;std::memcpy(&v,&u,4);return v;};
   return {leggi(0xf410,id),leggi(0xf460,id),leggi(0xf4b0,indice),lavoro};
  }

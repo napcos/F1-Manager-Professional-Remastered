@@ -57,9 +57,11 @@ def draw(a,text,btn,gold):
     text(1015,145,f'RIVALI   /   MESI CHIUSI   {a.cycles}',19,gold)
     for x,label in [(1015,'Team'),(1165,'kg'),(1228,'Carico'),(1310,'Resist.')]:text(x,192,label,16,gold)
     y=231
-    for i,(mass,down,drag,_) in enumerate(a.rivals):
+    for i,(mass,down,drag,_) in enumerate(a.rivals[:12]):
         if i==a.team:continue
         text(1015,y,a.teams[i],17,width=130)
         for x,v in [(1165,mass),(1228,down),(1310,drag)]:text(x,y,f'{v:.1f}',16)
         y+=34
-    text(1015,658,'Valori simulati • profili disponibili sul CD',15,gold,width=352)
+    mass,down,drag,_=a.rivals[a.team]
+    text(1015,615,'TUA VETTURA DI SERIE',16,gold)
+    text(1015,647,f'{mass:.1f} kg    •    Carico {down:.1f}    •    Resist. {drag:.1f}',16,width=348)

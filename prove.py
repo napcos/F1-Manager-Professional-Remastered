@@ -120,8 +120,9 @@ def action(a,cmd,n):
         args=(a.lap_data,a.team,driver,a.test_gp)
         setup=a.setups.get(key(a),BASE)
         try:
-            result=native.laps(*args,setup,parts(a))
-            stock=native.laps(*args,setup,[0]*9)
+            series=native.profile(a.rivals[a.team])
+            result=native.laps(*args,setup,parts(a),series)
+            stock=native.laps(*args,setup,[0]*9,series)
         except ValueError:
             a.test_result=False
             return
@@ -264,8 +265,9 @@ def wind_draw(a,text,btn,gold,panel):
     btn(1050,153,286,44,f'Vettura {a.test_car+1}   ›','wind_car')
     saved=a.setups.get(key(a),BASE)
     scores=parts(a)
-    old=native.tunnel(a.lap_data,scores,*saved[:2])
-    new=native.tunnel(a.lap_data,scores,*a.wind_angles)
+    series=native.profile(a.rivals[a.team])
+    old=native.tunnel(a.lap_data,scores,*saved[:2],series)
+    new=native.tunnel(a.lap_data,scores,*a.wind_angles,series)
     for i,name in enumerate(('Ala anteriore','Ala posteriore')):
         x=512+i*425
         text(x,244,name,20)

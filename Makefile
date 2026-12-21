@@ -27,6 +27,7 @@ check: all check-native
 	python test_gestione348.py "$(ISO)"
 	python test_disegno349.py "$(ISO)"
 	python test_versioni350.py "$(ISO)"
+	python test_profili351.py "$(ISO)"
 	python test_galleria346.py "$(ISO)"
 	python test_tecnica.py "$(ISO)"
 	python test_montaggio.py "$(ISO)"

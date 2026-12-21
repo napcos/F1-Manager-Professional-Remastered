@@ -68,16 +68,20 @@ extern "C" int garage320(const int* tipi,int n,int* montati,int autoId,int tipo,
 }
 
 // Tabelle estratte in fase di compilazione. Nessun codice DOS viene eseguito.
-extern "C" int tecnica323(const char* dati,int n,unsigned seme,int mesi,int team,int anni,
+extern "C" int tecnica351(const char* dati,int n,unsigned seme,int mesi,int team,int anni,
                           const int* livelli,int* limiti,float* rivali) noexcept {
  using namespace officina;
- if(!dati||(n!=552&&n!=576&&n!=672&&n!=708&&n!=960)||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
+ if(!dati||n!=1092||!livelli||!limiti||!rivali||mesi<0||mesi>12||team<0||team>=19)return -1;
  try {
   Bytes b(2128586,0);
+  const char* extra=dati+960;
   for(int p:{0xcc40,0xcf30,0xcfa0,0xd00c,0xf410,0xf460,0xf4b0}){
    int len=p==0xcf30?112:p==0xcc40?68:p>=0xf410?52:108;
    b.replace(0x1ee600+p,len,dati,len);dati+=len;
   }
+  b.replace(0x1ee600+0xf410+52,28,extra,28);
+  b.replace(0x1ee600+0xf460+52,28,extra+28,28);
+  Bytes masse(extra+56,19*4);
   Regolamento reg(b);
   Sequenza annuale{seme};
   check(anni>=0&&anni<=8002,"Anno");
@@ -90,14 +94,16 @@ extern "C" int tecnica323(const char* dati,int n,unsigned seme,int mesi,int team
     for(int v:norma.limiti.at(tipo))*limiti++=v;
   }
   int tetto=SviluppoIA{}.tetto(b,reg.attuali());
-  for(int i=0;i<12;i++){
+  for(int i=0;i<19;i++){
    int livello=livelli[i];
    check(livello>=1&&livello<=9,"Livello");
    Sequenza rng{seme^(0x9e3779b9u*unsigned(i+1))};
    auto t=TecnicaIA::iniziale(b,i+1,livello,rng.estrai(40,70));
-   SviluppoIA::Reparto reparto{livello,std::max(530000,reg.attuali().minimo)};
+   int serie=int(le(masse,4*i));
+   check(serie>=400000&&serie<=800000&&t.carico>0&&t.carico<=100&&t.resistenza>0&&t.resistenza<=100,"Dati di serie");
+   SviluppoIA::Reparto reparto{livello,std::max(serie,reg.attuali().minimo)};
    int cicli=0;
-   if(i!=team)for(int m=0;m<mesi;m++)
+   if(i<12&&i!=team)for(int m=0;m<mesi;m++)
     cicli+=SviluppoIA::ciclo(t,reparto,reg.attuali().minimo,tetto,rng)>0;
    for(float v:{reparto.massa/1000.f,t.carico,t.resistenza,float(cicli)})*rivali++=v;
   }
@@ -190,21 +196,38 @@ static auto componenti346(const int* bonus){
   }
   return std::make_pair(autoTest,delta);
 }
+// Il profilo di scuderia si riferisce alla vettura di serie. Si applicano
+// solo gli scarti dei pezzi e delle ali rispetto al riferimento 30/30.
+static Lettura lettura351(const Galleria& g,const Risultato& r,int a,int b,const int* profile){
+ auto l=g.prova(r,a,b);
+ if(!profile[0])return l; // GP avviato prima della 0.3.51
+ check(profile[0]>=400000&&profile[0]<=800000&&profile[1]>0&&profile[1]<=100000&&
+       profile[2]>0&&profile[2]<=200000,"Profilo scuderia");
+ static const Risultato serie=[](){int zero[9]{};return calcola(componenti346(zero).first);}();
+ auto ref=g.prova(serie,30,30);
+ l.carico=std::clamp(profile[1]/1000.f+(l.carico-ref.carico),0.f,100.f);
+ l.resistenza=std::max(0.f,profile[2]/1000.f+(l.resistenza-ref.resistenza));
+ l.graficoResistenza=int(std::min(l.resistenza,100.f)*1000);
+ return l;
+}
+
 static auto prepara325(const Bytes& b,const Circuito& c,const Bytes& m,const Bytes& f,const Bytes& t,
-                       int team,int driver,const int* setup,const int* bonus){
+                       int team,int driver,const int* setup,const int* bonus,const int* profile){
   int off=driver*568,k=team*1212,id=driver+1;
   Motore mot(m,int(le(t,k+68))-1,le(t,k+336));
   auto [autoTest,delta]=componenti346(bonus);
-  int massa=int(le(t,k+332))+1000*int(le(f,off+116))+delta;
+  auto r=calcola(autoTest);
+  auto lettura=lettura351(Galleria(b),r,setup[0],setup[1],profile);
+  int massa=(profile[0]?profile[0]:int(le(t,k+332)))+1000*int(le(f,off+116))+delta;
   Dinamica x(c,mot,le(f,off+168),le(f,off+176),le(f,off+196),massa);
-  auto lettura=x.assetto(Galleria(b),autoTest,setup[0],setup[1]);
+  x.impostaLettura(lettura,r.indice30,setup[0],setup[1]);
   x.gomme={setup[3],setup[4],0,setup[3]==5};
   x.condizioni=Condizioni{Rendimento::leggi(f,id),setup[2],30,setup[5]!=0};
   return std::make_tuple(x,lettura,massa);
 }
 }
 // Prova isolata. I nove punteggi relativi sono una calibrazione provvisoria.
-extern "C" int prova324(const char* data,int n,int team,int driver,int gp,
+extern "C" int prova351(const char* data,int n,int team,int driver,int gp,
                         const int* setup,const int* bonus,double* out) noexcept {
  using namespace officina;
  if(!data||n!=94944||!setup||!bonus||!out||team<0||team>=19||driver<0||driver>=59||gp<0||gp>=17)return -1;
@@ -216,7 +239,7 @@ extern "C" int prova324(const char* data,int n,int team,int driver,int gp,
   d.replace(gp*156496,300,data+300*gp,300);data+=5100;
   Bytes m(data,33240),f(data+33240,59*568),t(data+33240+59*568,19*1212);
   Circuito c(d,gp);
-  auto [x,lettura,massa]=prepara325(b,c,m,f,t,team,driver,setup,bonus);
+  auto [x,lettura,massa]=prepara325(b,c,m,f,t,team,driver,setup,bonus,bonus+9);
   int id=driver+1;
   Griglia gr;gr.posti.push_back({{id},90000,1,1,true});
   map<int,Piano> piano;piano[id].riserva=500000;
@@ -248,7 +271,7 @@ extern "C" int danni332(unsigned seed,const int* tipi,int* condizioni) noexcept 
  return colpi;
 }
 
-extern "C" int weekend333(const char* data,int n,int gp,int fase,unsigned seed,
+extern "C" int weekend351(const char* data,int n,int gp,int fase,unsigned seed,
                            const int* rows,int* out,int* tyres,const int* stint,int* fuel,int* monitor) noexcept {
  using namespace officina;
  if(!data||n!=94944||gp<0||gp>=17||fase<0||fase>2||!rows||!out)return -1;
@@ -271,14 +294,15 @@ extern "C" int weekend333(const char* data,int n,int gp,int fase,unsigned seed,
   // Il programma degli avversari resta stabile fra le uscite della squadra.
   vector<pair<int,int>> passaggi;
   int limite=monitor&&monitor[197]?monitor[197]:7200000;
-  for(int j=0;j<24;j++)elenco.push_back({rows[19*j+1]+1});
+  constexpr int stride=22;
+  for(int j=0;j<24;j++)elenco.push_back({rows[stride*j+1]+1});
   for(int indice=0;indice<24;indice++){
    int i=fase<2?(indice+2)%24:indice;
-   auto row=rows+19*i;
+   auto row=rows+stride*i;
    int team=row[0],driver=row[1],id=driver+1;
    check(team>=0&&team<19&&driver>=0&&driver<59,"Iscritto");
 
-   auto [x,lettura,massa]=prepara325(b,c,m,f,t,team,driver,row+2,row+8);
+   auto [x,lettura,massa]=prepara325(b,c,m,f,t,team,driver,row+2,row+8,row+19);
    // Per pilota: 10 mescole, 10 condizioni, tre scelte, R disponibili, personale.
    int* rack=tyres && i<2 ? tyres+i*26 : nullptr;
    if(rack){
@@ -416,7 +440,7 @@ extern "C" int weekend333(const char* data,int n,int gp,int fase,unsigned seed,
     autoD.emplace(id,x);
    }
   }
-  Weekend w(elenco,{rows[1]+1,rows[20]+1});
+  Weekend w(elenco,{rows[1]+1,rows[stride+1]+1});
   if(fase)w.passaAlleQualifiche();
   for(auto [id,ms]:tempi)if(ms)w.registra(id,2,ms);
   auto gr=w.ordine();
@@ -641,7 +665,7 @@ extern "C" int sviluppo346(int points,int used,int grade,int level,int* out) noe
  return 1;
 }
 
-extern "C" int galleria346(const char* data,int n,const int* bonus,int front,int rear,double* out) noexcept {
+extern "C" int galleria351(const char* data,int n,const int* bonus,int front,int rear,double* out) noexcept {
  using namespace officina;
  if(!data||n!=94944||!bonus||!out||front<0||front>90||rear<0||rear>90)return 0;
  try {
@@ -649,7 +673,7 @@ extern "C" int galleria346(const char* data,int n,const int* bonus,int front,int
   for(int p:{0xf594,0x4728,0x4774,0x4760,0x4754}){
    b.replace(0x1ee600+p,8,data,8);data+=8;
   }
-  auto r=Galleria(b).prova(calcola(componenti346(bonus).first),front,rear);
+  auto r=lettura351(Galleria(b),calcola(componenti346(bonus).first),front,rear,bonus+9);
   out[0]=r.carico;out[1]=r.resistenza;out[2]=r.graficoStabilita/1000.;
   out[3]=r.insieme[0];out[4]=r.insieme[1];
   return 1;
@@ -659,7 +683,7 @@ extern "C" int galleria346(const char* data,int n,const int* bonus,int front,int
 // Due vetture possono condividere il progetto, anche con matricole diverse.
 extern "C" int ricerca346(const char* data,int n,int level,const int* ids,int* points) noexcept {
  using namespace officina;
- if(!data||(n!=576&&n!=672&&n!=708&&n!=960)||!ids||!points)return -1;
+ if(!data||(n!=576&&n!=672&&n!=708&&n!=960&&n!=1092)||!ids||!points)return -1;
  try {
   Bytes exe(2128586,0);
   exe.replace(620032+0x13435,24,data+552,24);
@@ -691,7 +715,7 @@ extern "C" int ricerca346(const char* data,int n,int level,const int* ids,int* p
 extern "C" int stabilimento347(const char* data,int n,int team,const char* tables,int size,unsigned seed,const int* jobs,int count,
                                int* plots,int* active,int* quotes) noexcept {
  using namespace officina;
- if(!data||n!=94944||!tables||(size!=672&&size!=708&&size!=960)||team<0||team>=19||count<0||count>24||(!jobs&&count)||
+ if(!data||n!=94944||!tables||(size!=672&&size!=708&&size!=960&&size!=1092)||team<0||team>=19||count<0||count>24||(!jobs&&count)||
     !plots||!active||!quotes)return 0;
  try {
   Stabilimento site(Bytes(data+n-19*1212,19*1212),team+1,0);
@@ -773,7 +797,7 @@ extern "C" int reparto350(const char* tables,int size,int slot,int level,int sit
   float penalty=ratio<3?3-ratio:ratio>6?(ratio-6)/6:1;
   return std::max(0,3-int(std::round(penalty)));
  }
- if(!tables||size!=960||!cost||x<0||x>(single?160:64)||y<0||y>64)return -1;
+ if(!tables||size!=1092||!cost||x<0||x>(single?160:64)||y<0||y>64)return -1;
  try {
   float factor=ratio<2?3-ratio:ratio>6?1+(ratio-6)*.3:1-(ratio-2)*.125;
   factor*=1-((n?float(skill)/n:0)-1)*.1;

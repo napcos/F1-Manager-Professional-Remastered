@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as tmp:
         click('test_pilot')
         click('test_run')
         assert a.test_result[2] is None
-        assert a.test_result[0]==native.laps(a.lap_data,a.team,driver,0,prove.BASE,prove.parts(a))
+        assert a.test_result[0]==native.laps(a.lap_data,a.team,driver,0,prove.BASE,prove.parts(a),native.profile(a.rivals[a.team]))
     assert not a.research and a.season.today==day
     click('test_car')
     click('test_day')

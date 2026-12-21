@@ -171,27 +171,35 @@ def season_move(day,races,step=-1,target=0,due=()):
         raise ValueError('Calendario 1997 non valido')
     return tuple(out)
 
-_technical=bind('tecnica323',I,S,I,c.c_uint32,I,I,I,P,P,P)
+_technical=bind('tecnica351',I,S,I,c.c_uint32,I,I,I,P,P,P)
 def technical(data,seed,months,team,levels,years=0):
     rules=(I*56)()
-    rivals=(c.c_float*48)()
-    if len(levels)<12 or _technical(data,len(data),seed,months,team,years,(I*12)(*levels[:12]),rules,rivals):
+    rivals=(c.c_float*76)()
+    if len(levels)<19 or _technical(data,len(data),seed,months,team,years,(I*19)(*levels[:19]),rules,rivals):
         raise ValueError('Tabelle tecniche incompatibili')
     def limits(k):
         return rules[k]/1000,[rules[j:j+3] for j in range(k+1,k+28,3)]
-    return limits(0),limits(28),[rivals[j:j+4] for j in range(0,48,4)]
+    return limits(0),limits(28),[rivals[j:j+4] for j in range(0,76,4)]
 
-_laps=bind('prova324',I,S,I,I,I,I,P,P,P)
-def laps(data,team,driver,gp,setup,bonus):
+_laps=bind('prova351',I,S,I,I,I,I,P,P,P)
+def profile(row):
+    # grammi, millesimi di carico e millesimi di resistenza
+    return [round(1000*v) for v in row[:3]]
+
+def packed_car(bonus,series):
+    if len(bonus)!=9 or len(series)!=3:raise ValueError('Configurazione vettura')
+    return (I*12)(*bonus,*series)
+
+def laps(data,team,driver,gp,setup,bonus,series=(0,0,0)):
     out=(c.c_double*6)()
-    if _laps(data,len(data),team,driver,gp,(I*6)(*setup),(I*9)(*bonus),out):
+    if _laps(data,len(data),team,driver,gp,(I*6)(*setup),packed_car(bonus,series),out):
         raise ValueError('Prova in pista non riuscita')
     return tuple(out)
 
-_weekend=bind('weekend333',I,S,I,I,I,c.c_uint32,P,P,P,P,P,P)
+_weekend=bind('weekend351',I,S,I,I,I,c.c_uint32,P,P,P,P,P,P)
 def weekend(data,gp,phase,seed,rows,racks=None,stint=None,fuel=None,monitor=None):
-    if len(rows)!=24 or any(len(row)!=19 for row in rows):raise ValueError('Iscritti non validi')
-    buf=(I*(24*19))(*(v for row in rows for v in row))
+    if len(rows)!=24 or any(len(row) not in (19,22) for row in rows):raise ValueError('Iscritti non validi')
+    buf=(I*(24*22))(*(v for row in rows for v in (row if len(row)==22 else [*row,0,0,0])))
     out=(I*(24*7))()
     if racks is not None and (len(racks)!=2 or any(len(r)!=26 for r in racks)):raise ValueError('Treni')
     raw=(I*52)(*(v for r in racks for v in r)) if racks is not None else None
@@ -312,11 +320,11 @@ def develop(points,used,grade,level=5):
     if _develop(points,used,grade,level,out):return out[:]
 
 design_cost=bind('costo346',I,I)
-_tunnel=bind('galleria346',I,S,I,P,I,I,P)
+_tunnel=bind('galleria351',I,S,I,P,I,I,P)
 _wind_research=bind('ricerca346',I,S,I,I,P,P)
-def tunnel(data,bonus,front,rear):
+def tunnel(data,bonus,front,rear,series=(0,0,0)):
     out=(c.c_double*5)()
-    if len(bonus)!=9 or not _tunnel(data,len(data),(I*9)(*bonus),front,rear,out):
+    if len(bonus)!=9 or not _tunnel(data,len(data),packed_car(bonus,series),front,rear,out):
         raise ValueError('Assetto in galleria non valido')
     return out[:]
 

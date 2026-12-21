@@ -47,11 +47,25 @@ with tempfile.TemporaryDirectory() as tmp:
     try:treni.validate(invalid)
     except ValueError:pass
     else:raise AssertionError('Cambio mescola')
+    # Con i profili 1997 la prima vettura si ritira prima della prima sosta.
+    checkpoint=a.path.read_bytes()
+    click('calendar');click('gp_run',5)
+    resume()
+    retired=a.weekends['0']
+    hist=retired['tyre_history']['2'][0]
+    assert retired['retired'][str(a.pair[0])]==3000
+    assert next(row for row in retired['sessions'][2] if row[0]==a.pair[0])[3]==0
+    assert [i+1 for i,(x,y) in enumerate(zip(hist['before'],hist['after'])) if y<x]==[3]
+    # Riparti dalla stessa griglia con una sequenza che completa le due soste.
+    a.path.write_bytes(checkpoint)
+    resume()
+    a.seed=2001
     click('calendar');click('gp_run',5)
     resume()
     w=a.weekends['0']
     hist=w['tyre_history']['2'][0]
     assert hist['plan']==[3,6,4]
+    assert next(row for row in w['sessions'][2] if row[0]==a.pair[0])[3]==2
     print('Melbourne',hist)
     assert [i+1 for i,(x,y) in enumerate(zip(hist['before'],hist['after'])) if y<x]==[3,4,6]
     assert w['transport']['sets'][0]['life']==hist['after']
