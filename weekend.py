@@ -195,87 +195,83 @@ def action(a,cmd,n,preview=False):
     import sinistri
     if not w:w=prepare(a,gp)
     c=a.cargo
-    while True:
-        phase=(0,0,0,1,0,2)[n]
+    phase=(0,0,0,1,0,2)[n]
+    for i,car in enumerate(partenza.seats(a)):
+        w['rows'][i][2:5]=a.setups.get(str(2*gp+i),prove.BASE)[:3]
+        w['rows'][i][8:17]=prove.parts(a,car)
+    skip=n in c.get('skip',[])
+    stint=plan(w) if n==3 else c.get('practice',[3,3]) if n<5 and not skip else [3,3]
+    if skip and a.engineers.heads[4] is None:stint=[0,0]
+    if n<5:
+        stint=[0 if sinistri.faults(a,car) else stint[i] for i,car in enumerate(partenza.seats(a))]
+    elif any(sinistri.faults(a,car) and w['rows'][i][18] for i,car in enumerate(partenza.seats(a))):
+        partenza.action(a,'boxes',0)
+        a.box_notice='Ripara la vettura o assegna la riserva'
+        return
+    key=('0','fp2','fp3','1','warmup','2')[n]
+    tank=list(c.get('loaded',stint) if not skip else stint)
+    state=c.get('live',[0,0,0])
+    monitor=field(a,w,n) if n<5 else [0]*882
+    for i in range(2):
+        monitor[98*i]=c.get('style',[0,0])[i]
+        monitor[98*i+1]=state[i+1]
+        if n==5:
+            car=partenza.seats(a)[i]
+            monitor[880+i]=min(sinistri.condition(a,sinistri.key(a,car,t)) for t in (*sinistri.TYPES,9))
+    if n==5:
+        monitor[870:875]=[row[0] for row in a.crew[15:20]]
+        monitor[875:877]=[a.finance.department_data[a.team][0],1]
+    result=treni.run(a,w,phase,key,stint,tank,monitor)
+    if n<5:
+        stint=[tank[8+i] if monitor[306+i] else v for i,v in enumerate(stint)]
+        if preview:return monitor,tank,stint
         for i,car in enumerate(partenza.seats(a)):
-            w['rows'][i][2:5]=a.setups.get(str(2*gp+i),prove.BASE)[:3]
-            w['rows'][i][8:17]=prove.parts(a,car)
-        skip=n in c.get('skip',[])
-        stint=plan(w) if n==3 else c.get('practice',[3,3]) if n<5 and not skip else [3,3]
-        if skip and a.engineers.heads[4] is None:stint=[0,0]
-        if n<5:
-            stint=[0 if sinistri.faults(a,car) else stint[i] for i,car in enumerate(partenza.seats(a))]
-        elif any(sinistri.faults(a,car) and w['rows'][i][18] for i,car in enumerate(partenza.seats(a))):
-            partenza.action(a,'boxes',0)
-            a.box_notice='Ripara la vettura o assegna la riserva'
-            return
-        key=('0','fp2','fp3','1','warmup','2')[n]
-        tank=list(c.get('loaded',stint) if not skip else stint)
-        state=c.get('live',[0,0,0])
-        monitor=field(a,w,n) if n<5 else [0]*882
-        for i in range(2):
-            monitor[98*i]=c.get('style',[0,0])[i]
-            monitor[98*i+1]=state[i+1]
-            if n==5:
-                car=partenza.seats(a)[i]
-                monitor[880+i]=min(sinistri.condition(a,sinistri.key(a,car,t)) for t in (*sinistri.TYPES,9))
-        if n==5:
-            monitor[870:875]=[row[0] for row in a.crew[15:20]]
-            monitor[875:877]=[a.finance.department_data[a.team][0],1]
-        result=treni.run(a,w,phase,key,stint,tank,monitor)
-        if n<5:
-            stint=[tank[8+i] if monitor[306+i] else v for i,v in enumerate(stint)]
-            if preview:return monitor,tank,stint
-            for i,car in enumerate(partenza.seats(a)):
-                if monitor[306+i]==2:
-                    sinistri.crash(a,car,a.seed+gp*101+n*13+i+monitor[196])
-            end=monitor[196]+max(duration(monitor,i,32) for i in range(2))
-            w.setdefault('elapsed',{})[str(n)]=min(LIMITS[n],end)
-            w.setdefault('events',{})[str(n)]=monitor[306:308]
-            c.pop('wait_ms',None)
-        c.pop('live',None)
-        stint=[min(state[i+1] or v,v) for i,v in enumerate(stint)]
-        if 'repeat' in w:
-            previous={r[0]:r[1] for r in tables(w)[n]}
-            for r in result:
-                best=previous[r[0]]
-                if best and (not r[1] or best<r[1]):r[1]=best
+            if monitor[306+i]==2:
+                sinistri.crash(a,car,a.seed+gp*101+n*13+i+monitor[196])
+        end=monitor[196]+max(duration(monitor,i,32) for i in range(2))
+        w.setdefault('elapsed',{})[str(n)]=min(LIMITS[n],end)
+        w.setdefault('events',{})[str(n)]=monitor[306:308]
+        c.pop('wait_ms',None)
+    c.pop('live',None)
+    stint=[min(state[i+1] or v,v) for i,v in enumerate(stint)]
+    if 'repeat' in w:
+        previous={r[0]:r[1] for r in tables(w)[n]}
+        for r in result:
+            best=previous[r[0]]
+            if best and (not r[1] or best<r[1]):r[1]=best
+        result.sort(key=lambda r:r[1] or 10**9)
+        del w['repeat']
+        if n==0:w['sessions'].pop()
+    if n<5:
+        w.setdefault('reports',{}).setdefault(str(n),[]).append(tank)
+        for option in ('practice','loaded','requested'):c.pop(option,None)
+    if n==3:
+        times={r[0]:r[1] for r in result}
+        for row in w['rows']:row[18]=times[row[1]]
+        w.pop('plan',None)
+        if any(stint):
+            charged=[min(v,tank[8+i]+1) if tank[6+i] else v for i,v in enumerate(stint)]
+            w.setdefault('runs',[]).append(charged)
+        if any(stint) and max(remaining(w))>=3 and elapsed(w,n)<LIMITS[n]:
+            # Durante la qualifica mostra solo i passaggi già completati.
+            now=elapsed(w,n)
+            rivals={}
+            for j,row in enumerate(w['rows'][2:]):
+                start=308+20*j
+                rivals[row[1]]=min((monitor[k+1] for k in range(start,start+20,2)
+                                    if 0<monitor[k]<=now),default=0)
+            for line in result:
+                if line[0] in rivals:line[1]=rivals[line[0]]
+                line[2]=0
             result.sort(key=lambda r:r[1] or 10**9)
-            del w['repeat']
-            if n==0:w['sessions'].pop()
-        if n<5:
-            w.setdefault('reports',{}).setdefault(str(n),[]).append(tank)
-            for option in ('practice','loaded','requested'):c.pop(option,None)
-        if n==3:
-            times={r[0]:r[1] for r in result}
-            for row in w['rows']:row[18]=times[row[1]]
-            w.pop('plan',None)
-            if any(stint):
-                charged=[min(v,tank[8+i]+1) if tank[6+i] else v for i,v in enumerate(stint)]
-                w.setdefault('runs',[]).append(charged)
-            if any(stint) and max(remaining(w))>=3 and elapsed(w,n)<LIMITS[n]:
-                # Durante la qualifica mostra solo i passaggi già completati.
-                now=elapsed(w,n)
-                rivals={}
-                for j,row in enumerate(w['rows'][2:]):
-                    start=308+20*j
-                    rivals[row[1]]=min((monitor[k+1] for k in range(start,start+20,2)
-                                        if 0<monitor[k]<=now),default=0)
-                for line in result:
-                    if line[0] in rivals:line[1]=rivals[line[0]]
-                    line[2]=0
-                result.sort(key=lambda r:r[1] or 10**9)
-                w['partial']=result
-                break
-            w.pop('partial',None)
-        if n in (1,2,4):w.setdefault('extra',{})[str(n)]=result
-        else:w['sessions'].append(result)
-        if n==5:
-            sinistri.race_end(a,w,result,monitor,gp,partenza.seats(a))
-            w['transport']=c
-            a.cargo=None
-        if not skip or n+1 not in c['skip']:break
-        n+=1
+            w['partial']=result
+        else:w.pop('partial',None)
+    if n in (1,2,4):w.setdefault('extra',{})[str(n)]=result
+    elif 'partial' not in w:w['sessions'].append(result)
+    if n==5:
+        sinistri.race_end(a,w,result,monitor,gp,partenza.seats(a))
+        w['transport']=c
+        a.cargo=None
     a.weekends[str(gp)]=w
     import forniture
     import risultati

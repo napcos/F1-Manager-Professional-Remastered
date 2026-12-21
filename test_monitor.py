@@ -16,6 +16,8 @@ with tempfile.TemporaryDirectory() as tmp:
     click('style',1);click('style',2)
     click('live');click('next_lap')
     assert a.screen=='monitor_gp'
+    a.render(1280,720)
+    assert not any(l<713 and r>567 and t<555 and b>531 for l,t,r,b,_ in a.buttons)
     snapshot=a.samples[:]
     click('recall',0)
     a.refresh();a.start(0)

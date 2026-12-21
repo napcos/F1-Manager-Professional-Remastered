@@ -11,12 +11,25 @@ with tempfile.TemporaryDirectory() as tmp:
         a.action(cmd,n)
     a.action('tick',0);a.action('tick',0);a.action('room',2);a.action('load_page',0)
     click('depart');click('arrive')
+    for width,height in ((640,480),(1280,720),(1920,1080)):
+        a.render(width,height)
+        u=height/480
+        for x,cmd in zip((160,263,379,482),('gp_sessions','tactic','boxes','return')):
+            px=width/2+(x-320)*u
+            assert [op for l,t,r,b,op in a.buttons if l<=px<r and t<=412*u<b]==[(cmd,0)]
+    click('return')
+    assert a.screen=='office' and a.cargo['away']
+    a.action('room',2)
+    assert a.screen=='ufficio_gp'
     a.engineers.heads[4]=None
     click('skip');click('skip',1)
     a.action('gp_run',5)
     assert not a.weekends
     click('gp_run')
     w=a.weekends['0']
+    assert weekend.stage(w)==1 and 'fp2' not in w['tyre_history']
+    click('calendar')
+    click('gp_run',1)
     assert weekend.stage(w)==2 and w['tyre_history']['fp2']==[None,None]
     assert all(not r[1] for r in w['sessions'][0][-2:])
     click('calendar');click('boxes');click('adjust',1);click('return_gp');click('gp_run',2)

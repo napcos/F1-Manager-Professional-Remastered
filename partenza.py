@@ -186,6 +186,7 @@ def action(a,cmd,n):
         a.fitted[a.boxcar][idx]=n
     elif cmd=='return_gp':a.screen='ufficio_gp';return
     elif cmd=='return':
+        if a.screen=='ufficio_gp':a.room=0
         a.screen={'carico':'rampa','gomme':'carico','vetture':'carico','box_gp':'ufficio_gp','tattica_gp':'ufficio_gp'}.get(a.screen,'office')
         return
     elif cmd=='calendar':a.screen='calendar';return
@@ -304,6 +305,10 @@ def draw(a,W,H):
                 delay=a.samples[242+32*i+lap-1]
                 if delay:text(x+102,276,f'Traffico  +{delay/1000:.3f} s',10,gold)
                 if lap<end and not state[1+i]:btn(x+25,295,155,28,'Garage','recall',i)
+        # Il monitor TV è solo una cornice, senza area interattiva.
+        fill(267,351,106,22,'#36383a')
+        fill(271,354,98,16,'#111315')
+        text(320,362,'TV',10,'#929799')
         btn(110,375,198,30,'Giro successivo','next_lap',0,green,12)
         btn(323,375,207,30,'Completa uscita','finish_live',0,'#434647',12)
         return out
@@ -351,12 +356,12 @@ def draw(a,W,H):
         w=weekend.entry(a,gp)
         step=weekend.stage(w)
         rain=w['rows'][0][7] if w else a.setups.get(str(gp*2),prove.BASE)[5]
-        fill(114,60,123,89,dark)
-        text(176,75,'METEO',11,gold)
-        text(176,100,'Pioggia' if rain else 'Asciutto',13)
-        text(176,131,a.pages[0][gp],11,gold,116)
-        track=a.skin.maps[gp].copy()
-        track.thumbnail((round(126*u),round(90*u)))
+        # Il simulatore distingue solo asciutto e pioggia.
+        text(145,84,'—',13)
+        text(209,84,'—',13)
+        text(145,134,'—',13)
+        text(209,134,'Pioggia' if rain else 'Secco',10,width=54)
+        track=ImageOps.contain(a.skin.maps[gp],(round(126*u),round(90*u)),Image.Resampling.LANCZOS)
         out.paste(track,xy(468-track.width/u/2,104-track.height/u/2),track if track.mode=='RGBA' else None)
         if w:
             results=weekend.tables(w)
@@ -369,21 +374,28 @@ def draw(a,W,H):
             hit(375,56,17,42,'scroll_gp',-6)
             hit(375,106,17,46,'scroll_gp',6)
         for i,y in enumerate((166,201,241,276,316,351)):
-            if i<step:fill(433,y+1,26,26,dark);text(446,y+14,'OK',10,gold)
-            elif i in (0,1,2,4):
+            if i in (0,1,2,4) and i>=step:
                 hit(431,y,30,29,'skip',i)
-                if i in c.get('skip',[]):
-                    fill(433,y+1,26,26,dark);text(446,y+14,'X',19,'#ff4537')
+            if i in c.get('skip',[]):
+                fill(433,y+1,26,26,dark)
+                for x,dx in ((436,20),(456,-20)):
+                    d.line([xy(x,y+5),xy(x+dx,y+23)],fill='#ee2029',width=max(2,round(4*u)))
             if i==step:
-                label='Fine' if i==3 and not any(weekend.plan(w)) else 'Via'
-                btn(466,y,65,28,label,'gp_run',i,green,14)
+                sprite=a.skin.car.convert('RGBA')
+                if a.skin.car.mode=='RGB':sprite.putalpha(sprite.convert('L').point(lambda v:255 if v else 0))
+                car=ImageOps.contain(sprite,(round(47*u),round(23*u)),Image.Resampling.LANCZOS)
+                out.paste(car,xy(386-car.width/u/2,y+14-car.height/u/2),car)
+                label='FINE' if i==3 and not any(weekend.plan(w)) else 'INIZIA'
+                fill(466,y+2,65,24,'#111312')
+                text(498,y+14,label,15,'#52d85c',61)
+                hit(466,y,65,28,'gp_run',i)
         if step==3:
             for i,v in enumerate(weekend.plan(w)):
                 x=105+218*i
                 btn(x,440,28,26,'−','laps',2*i)
                 text(x+106,453,f'Pilota {i+1}   {v} / {weekend.remaining(w)[i]} giri',11,width=149)
                 btn(x+184,440,28,26,'+','laps',2*i+1)
-        for x,label,cmd in [(110,'Statistiche','gp_sessions'),(213,'Gomme','tyres'),(329,'Garage','boxes'),(432,'Tattica','tactic')]:
+        for x,label,cmd in [(110,'Statistiche','gp_sessions'),(213,'Tattiche','tactic'),(329,'Garage','boxes'),(432,'Indietro','return')]:
             btn(x,401,100,21,label,cmd)
         return out
     if page in ('vetture','box_gp'):
