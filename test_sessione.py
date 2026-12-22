@@ -56,3 +56,35 @@ with tempfile.TemporaryDirectory() as tmp:
     click('finish_live')
     assert w['events']['2']==[0,1] and weekend.elapsed(w,2)==weekend.LIMITS[2]
     print('Scadenza individuale delle uscite sfalsate OK')
+
+    a.start();a.seed=1997
+    a.action('tick',0);a.action('tick',0);a.action('room',2);a.action('load_page',0)
+    click('depart');click('arrive');click('tactic')
+    for _ in range(14):a.action('laps',1)
+    assert a.cargo['practice']==[12,3]
+    click('start_driver',0);click('finish_live')
+    click('repeat')
+    assert weekend.program(a.weekends['0'],a.cargo,0)==[0,3]
+    a.render(1280,720)
+    assert not any(b[-1]==('start_driver',0) for b in a.buttons)
+    for _ in range(7):a.action('laps',3)
+    click('start_driver',1)
+    assert a.targets==[0,10] and not weekend.can_join(a,0)
+    a.refresh();a.start(0)
+    assert a.targets==[0,10]
+    click('finish_live')
+    w=a.weekends['0']
+    assert weekend.lap_limits(w,a.cargo,0)==[0,2]
+    assert not weekend.can_repeat(w,a.cargo,0)
+    a.render(1280,720)
+    assert not any(b[-1][0]=='repeat' for b in a.buttons)
+    click('calendar');click('tactic')
+    assert weekend.lap_limits(w,a.cargo,1)==[12,12]
+    for _ in range(9):a.action('laps',3)
+    click('live');click('next_lap');click('next_lap');click('pit_setup',0)
+    for _ in range(12):a.action('pit_laps',1)
+    assert weekend.program(w,a.cargo,1)==[9,12]
+    click('start_driver',0);click('finish_live')
+    assert weekend.lap_limits(w,a.cargo,1)==[0,0]
+    assert weekend.lap_limits(w,a.cargo,4)==[12,12]
+    print('Limite libere, rientro, ripresa e nuova sessione OK')

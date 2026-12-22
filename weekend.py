@@ -154,10 +154,30 @@ def open_gp(a,gp):
     a.gp_page=0
     a.screen='weekend'
 
+def lap_limits(w,c,step):
+    # Il manuale include il warm-up tra le libere. I rapporti dei rientri
+    # individuali passano nell'archivio della sessione solo a fine uscita.
+    if step==3:
+        left=remaining(w)
+    else:
+        reports=(w or {}).get('reports',{}).get(str(step),[])
+        left=[12-sum(r[8+i] for r in reports) for i in range(2)]
+    for i,_,tank,*_ in c.get('pit_runs',[]):left[i]-=tank[8+i]
+    return [max(0,v) for v in left]
+
+def program(w,c,step):
+    if step==3:return plan(w)
+    left=lap_limits(w,c,step)
+    return [min(n,limit) if limit>=3 else 0
+            for n,limit in zip(c.get('practice',[3,3]),left)]
+
+def can_repeat(w,c,n):
+    return (n in (0,1,2,4) and stage(w)==n+1 and elapsed(w,n)<LIMITS[n]
+            and n not in c.get('skip',[]) and max(lap_limits(w,c,n))>=3)
+
 def pit_limit(a,i):
     w=entry(a,a.cargo['gp'])
-    if stage(w)!=3:return 32
-    return remaining(w)[i]-sum(tank[8+i] for j,_,tank,*_ in a.cargo.get('pit_runs',[]) if j==i)
+    return lap_limits(w,a.cargo,stage(w))[i]
 
 def can_service(a,i):
     c=a.cargo
@@ -216,7 +236,7 @@ def live(a,resume=False,driver=None):
     if not resume:
         if driver is not None:
             import partenza,sinistri
-            totals=plan(w) if step==3 else c.get('practice',[3,3])
+            totals=program(w,c,step)
             if driver not in (0,1) or not totals[driver] or sinistri.faults(a,partenza.seats(a)[driver]):return
             c['solo']=driver
         c['live']=[1,0,0]
@@ -248,7 +268,7 @@ def can_join(a,i):
     if not now or a.samples[196]+now>=a.samples[197]:return False
     if laps[1-i]>=len(crossings(a,1-i)):return False
     w=entry(a,c['gp'])
-    return (stage(w)!=3 or bool(plan(w)[i])) and not sinistri.faults(a,partenza.seats(a)[i])
+    return bool(program(w,c,stage(w))[i]) and not sinistri.faults(a,partenza.seats(a)[i])
 
 def advance(a,cmd,n):
     c=a.cargo
@@ -282,7 +302,7 @@ def action(a,cmd,n,preview=False):
     gp=a.gp_index
     w=entry(a,gp)
     phase=len(w['sessions']) if w else 0
-    if cmd=='repeat' and a.cargo and a.cargo['away'] and w and n in (0,1,2,4) and stage(w)==n+1 and elapsed(w,n)<LIMITS[n] and n not in a.cargo.get('skip',[]):
+    if cmd=='repeat' and a.cargo and a.cargo['away'] and w and can_repeat(w,a.cargo,n):
         w['repeat']=n
         a.cargo.update(w.pop('waiting',{}))
         a.screen='tattica_gp';a.store();return
@@ -305,7 +325,7 @@ def action(a,cmd,n,preview=False):
         w['rows'][i][2:5]=a.setups.get(str(2*gp+i),prove.BASE)[:3]
         w['rows'][i][8:17]=prove.parts(a,car)
     skip=n in c.get('skip',[])
-    stint=plan(w) if n==3 else c.get('practice',[3,3]) if n<5 and not skip else [3,3]
+    stint=program(w,c,n) if n<5 and not skip else [3,3]
     if skip and a.engineers.heads[4] is None:stint=[0,0]
     if n<5:
         stint=[0 if sinistri.faults(a,car) else stint[i] for i,car in enumerate(partenza.seats(a))]
@@ -326,7 +346,7 @@ def action(a,cmd,n,preview=False):
         monitor[881-driver]=c.get('prior_ms',0)
     for i in range(2):
         monitor[98*i]=c.get('style',[0,0])[i]
-        monitor[98*i+1]=state[i+1]
+        monitor[98*i+1]=min(state[i+1],stint[i])
         if n==5:
             car=partenza.seats(a)[i]
             monitor[880+i]=min(sinistri.condition(a,sinistri.key(a,car,t)) for t in (*sinistri.TYPES,9))
@@ -511,7 +531,7 @@ def draw(a,W,H):
                     text(1026,y+123,f'Ultima {last/1000:.2f} s   Migliore {best/1000:.2f} s',16,width=315)
                     text(1026,y+150,f'Attesa piazzola   {wait/1000:.2f} s',16,gold if wait else 'white')
     if phase<3 and a.cargo and a.cargo['away']:
-        if view in (0,1,2,4) and stage(w)==view+1 and elapsed(w,view)<LIMITS[view] and view not in a.cargo.get('skip',[]):
+        if can_repeat(w,a.cargo,view):
             btn(1020,589,158,52,'Gomme','tyres')
             btn(1184,589,162,52,'Altra uscita','repeat',view)
         else:btn(1020,589,326,52,'Tipi di gomme','tyres')

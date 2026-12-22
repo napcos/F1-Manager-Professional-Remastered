@@ -4,9 +4,9 @@ F1man è un progetto in sviluppo per riportare il gestionale **F1 Manager Profes
 
 Il progetto combina C++17 e Python 3. Durante la compilazione importa i dati e le risorse dalla **ISO dell’edizione italiana originale**, che devi fornire tu. L’immagine del disco non è inclusa nel repository.
 
-## Stato del progetto · 0.3.65
+## Stato del progetto · 0.3.66
 
-Il completamento complessivo è stimato al **51,5%** rispetto all’obiettivo della versione 1.0. La stima tiene conto delle funzioni giocabili, della loro integrazione nella carriera e della fedeltà all’originale.
+Il completamento complessivo è stimato al **51,7%** rispetto all’obiettivo della versione 1.0. La stima tiene conto delle funzioni giocabili, della loro integrazione nella carriera e della fedeltà all’originale.
 
 | Area | Completamento stimato | Cosa resta da fare |
 |---|---:|---|
@@ -14,8 +14,8 @@ Il completamento complessivo è stimato al **51,5%** rispetto all’obiettivo de
 | Carriera, calendario e salvataggi | 80% | Completare l’archivio storico e verificare gli spareggi in campionato. |
 | Piloti, ingegneri e meccanici | 70% | Verificare il contributo dei collaudatori allo sviluppo e la progressione dei meccanici. |
 | Sviluppo, fabbrica e magazzino | 80% | Verificare i pezzi di serie, le code di produzione e i costi della galleria. |
-| Weekend di gara e simulazione in pista | 71% | Verificare le attese in prova e qualifica, collegare cambio, freni e miscela al setup, integrare telemetria e ordini in gara e verificare i guasti. |
-| Interfaccia widescreen e uffici | 55% | Completare i dati della tabella Tattiche, gli indicatori del setup, il muretto box e i menu restanti. |
+| Weekend di gara e simulazione in pista | 72% | Verificare le attese in prova e qualifica, collegare cambio, freni e miscela al setup, integrare telemetria e ordini in gara e verificare i guasti. |
+| Interfaccia widescreen e uffici | 56% | Completare gli indicatori delle gomme avversarie in Tattiche, gli indicatori del setup, il muretto box e i menu restanti. |
 | Economia, sponsor e fornitori | 72% | Verificare le tariffe dei collaudi, la banca, le vendite e le forniture sospese. |
 | Intelligenza artificiale delle scuderie | 60% | Verificare le penalità su più stagioni e il ruolo della cassa nelle decisioni dei rivali. |
 | Migrazione a C++ | 40% | Trasferire le funzioni ancora in Python ed eliminare la dipendenza dall’interprete. |

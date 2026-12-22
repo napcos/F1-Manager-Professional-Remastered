@@ -139,7 +139,7 @@ def items(a,side):
             (u.id in a.cargo['parts'])==bool(side) and not any(u.id in r for r in a.fitted)]
 
 def change_fuel(c,w,step,cmd,n):
-    totals=weekend.plan(w) if step==3 else c.get('practice',[3,3])
+    totals=weekend.program(w,c,step)
     loaded=c.setdefault('loaded',[v or 3 for v in totals])
     requested=c.setdefault('requested',loaded[:])
     if cmd=='fuel':
@@ -192,7 +192,9 @@ def action(a,cmd,n):
         if cmd=='laps' and step in (0,1,2,4):
             i,j=divmod(n,2)
             v=c.setdefault('practice',[3,3])
-            v[i]=max(3,min(32,v[i]+2*j-1))
+            limit=weekend.lap_limits(w,c,step)[i]
+            if limit<3:return
+            v[i]=max(3,min(limit,min(v[i],limit)+2*j-1))
             a.store();return
         if cmd=='laps' and step==3:
             i,j=divmod(n,2)
@@ -208,7 +210,8 @@ def action(a,cmd,n):
             if weekend.stage(w)==3:
                 v=w['plan']
             else:v=c.setdefault('practice',[3,3])
-            v[i]=max(3,min(weekend.pit_limit(a,i),v[i]+2*n-1))
+            limit=weekend.pit_limit(a,i)
+            v[i]=max(3,min(limit,min(v[i],limit)+2*n-1))
             a.store();return
         if cmd=='next_lap' or (cmd=='start_driver' and n==i):return weekend.advance(a,cmd,n)
     if cmd=='route_gp' and a.screen=='setup_gp':
@@ -417,7 +420,7 @@ def draw(a,W,H):
                 rack=c['sets'][driver]
                 text(225,322,treni.label(rack,rack['plan'][0]),10)
             if step<5:
-                totals=weekend.plan(w) if step==3 else c.get('practice',[3,3])
+                totals=weekend.program(w,c,step)
                 loaded=c.get('loaded',[v or 3 for v in totals])[driver]
                 request=c.get('requested', [loaded,loaded])[driver]
                 text(425,292,str(request),10,gold,width=22)
@@ -509,7 +512,7 @@ def draw(a,W,H):
     if page=='tattica_gp':
         w=weekend.entry(a,gp)
         step=weekend.stage(w)
-        totals=weekend.plan(w) if step==3 else c.get('practice',[3,3])
+        totals=weekend.program(w,c,step)
         loaded=c.get('loaded',[v or 3 for v in totals])
         requested=c.get('requested',loaded)
         now=weekend.elapsed(w,step)+c.get('wait_ms',0)
@@ -519,6 +522,7 @@ def draw(a,W,H):
         points=dict(annata.results(a)['drivers'])
         table=weekend.tables(w).get(step,[])
         reports=(w or {}).get('reports',{}).get(str(step),[])
+        limits=weekend.lap_limits(w,c,step)
         text(486,27,weekend.clock(weekend.LIMITS[step]-now),13,width=100)
         text(485,13,'Tempo rimasto',8)
         text(313,29,weekend.NAMES[step],11,gold)
@@ -539,21 +543,20 @@ def draw(a,W,H):
             text(189,121+y,name,9,width=78)
             text(244,121+y,str(points.get(driver,0)),9,width=18)
             text(450,121+y,str(sum(r[2+i]>0 for r in reports)),9,width=25)
-            gap=f'+{(best-table[pos-2][1])/1000:.3f}' if best and pos>1 else '–'
-            text(414,121+y,gap,9,width=36)
-            text(309,121+y,prove.clock(best/1000) if best else '–',9,width=57)
             lead=table[0][1] if table else 0
+            gap=f'+{(best-lead)/1000:.3f}' if best and lead else '–'
+            text(414,121+y,gap,9,width=36)
+            speed=f'{a.tracks[gp][1]*3600/best:.0f}' if best else '–'
+            text(267,121+y,speed,8,width=23)
+            text(309,121+y,prove.clock(best/1000) if best else '–',9,width=57)
             text(365,121+y,prove.clock(lead/1000) if lead else '–',9,width=50)
-            used=sum(r[8+i] for r in reports)
-            if step==3:
-                left=weekend.remaining(w)[i]
-                used=12-left
-                text(514,121+y,str(left),10)
-            text(483,121+y,str(used),10)
+            text(514,121+y,str(limits[i]),10)
+            text(483,121+y,str(12-limits[i]),10)
             text(348,141+y,'Giri lanciati',9)
             text(348,157+y,str(total-2) if total else '–',11,width=22)
-            hit(365,146+y,21,23,'laps',2*i+1)
-            hit(386,146+y,21,23,'laps',2*i)
+            if limits[i]>=3:
+                hit(365,146+y,21,23,'laps',2*i+1)
+                hit(386,146+y,21,23,'laps',2*i)
             hit(118,146+y,108,23,'setup',car)
             can_start=total and not fault and not skipped
             d.ellipse(box(248,150+y,14,14),fill='#ff3c26' if can_start else '#56091a')
