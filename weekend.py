@@ -3,6 +3,7 @@ import native,prove,treni
 from PIL import ImageDraw
 from classic import menu_bar,italic
 
+SESSION_KEYS=('0','fp2','fp3','1','warmup','2')
 NAMES=('Libere 1','Libere 2','Libere 3','Qualifica','Warm-up','Gara')
 
 # Durate provvisorie, in millisecondi.
@@ -28,13 +29,30 @@ def field(a,w,n):
     trace[198:220]=[rng.randrange(0,LIMITS[n]//4) for _ in range(22)]
     return trace
 
-def forecast(a,w,n):
+def team_status(rows,trace,now,racks=None):
+    # La spia segnala le auto in pista. La gomma resta visibile anche ai box.
+    status=[]
+    for j in range(12):
+        pair=rows[2*j:2*j+2]
+        wet=any(row[5]==5 for row in pair)
+        if j==0 and racks:
+            wet=any(r['types'][r['plan'][0]-1]==5 for r in racks)
+        active=0
+        if j:
+            start=748+12*(j-1)
+            for car in (start,start+6):
+                active+=any(trace[k]<=now<trace[k+1] for k in range(car,car+6,2))
+        status.append((pair[0][0],active,wet))
+    return status
+
+def forecast(a,w,n,rows):
     gp=a.cargo['gp']
-    key=(a.seed,gp,n,a.team,tuple(a.pair))
+    phase=int(n==3)
+    seed=treni.session_seed(a.seed,gp,w or {},phase,SESSION_KEYS[n])
+    key=(seed,gp,n,a.team,tuple(tuple(r) for r in rows[2:]))
     if getattr(a,'forecast_key',None)!=key:
         t=field(a,w,n)
-        rows=(w or prepare(a,gp))['rows']
-        native.weekend(a.lap_data,gp,int(n==3),a.seed,rows,stint=[0,0],monitor=t)
+        native.weekend(a.lap_data,gp,phase,seed,rows,stint=[0,0],monitor=t)
         a.forecast_key=key
         a.forecast_trace=t
     return a.forecast_trace
@@ -335,7 +353,7 @@ def action(a,cmd,n,preview=False):
         partenza.action(a,'service_gp',0)
         a.box_notice='Ripara la vettura o assegna la riserva'
         return
-    key=('0','fp2','fp3','1','warmup','2')[n]
+    key=SESSION_KEYS[n]
     tank=list(c.get('loaded',stint) if not skip else stint)
     state=c.get('live',[0,0,0])
     monitor=field(a,w,n) if n<5 else [0]*882

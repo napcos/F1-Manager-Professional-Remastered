@@ -454,18 +454,35 @@ def draw(a,W,H):
         btn(425,432,100,20,'Percorso','route_gp')
         return out
     if page!='tattica_gp':stamp()
+    def conditions(rows,x,y):
+        wet=rows[0][7]
+        text(x,y,'Pista bagnata' if wet else 'Pista asciutta',10,'#89cdff' if wet else 'white')
+    icons={}
+    def tyre_icon(x,y,wet):
+        # Sagoma e battistrada dalla barra inferiore di Tattiche.
+        l,t,r,b=box(x,y,20,19)
+        key=wet,r-l,b-t
+        if key not in icons:
+            tyre=a.skin.team_scene(a.base_laps,a.team,102,c['cars']).crop((122,339,142,358))
+            if wet:tyre=ImageOps.colorize(tyre.convert('L'),'#041d60','#a4ebff',mid='#1974ed',midpoint=48)
+            mask=Image.new('L',(r-l,b-t))
+            ImageDraw.Draw(mask).ellipse((0,0,r-l-1,b-t-1),fill=255)
+            icons[key]=tyre.resize(mask.size,Image.Resampling.LANCZOS),mask
+        tyre,mask=icons[key]
+        out.paste(tyre,(l,t),mask)
+        text(x+10,y+10,'R' if wet else 'S',9)
     def lights(trace,now):
         w=weekend.entry(a,gp)
         rows=(w or weekend.prepare(a,gp))['rows']
+        conditions(rows,320,415)
         fill(103,434,433,42,dark)
         count=0
-        for j in range(11):
-            idx=2*j
-            active=sum(trace[p]<=now<trace[p+1] for p in range(748+6*idx,748+6*idx+12,2))
+        for j,(team,active,wet) in enumerate(weekend.team_status(rows,trace,now)[1:]):
             count+=active
             x=108+39*j
-            text(x+17,462,a.teams[rows[2+idx][0]][:5],8,width=36)
-            d.ellipse(box(x+13,440,9,9),fill='#ff3129' if active else '#3f4749')
+            text(x+17,466,a.teams[team][:5],8,width=36)
+            tyre_icon(x+1,437,wet)
+            d.ellipse(box(x+24,442,9,9),fill='#ff3129' if active else '#3f4749')
         return count
     if page=='monitor_gp':
         state=c['live']
@@ -516,8 +533,9 @@ def draw(a,W,H):
         loaded=c.get('loaded',[v or 3 for v in totals])
         requested=c.get('requested',loaded)
         now=weekend.elapsed(w,step)+c.get('wait_ms',0)
-        trace=weekend.forecast(a,w,step)
         rows=(w or weekend.prepare(a,gp))['rows']
+        trace=weekend.forecast(a,w,step,rows)
+        conditions(rows,485,50)
         import annata
         points=dict(annata.results(a)['drivers'])
         table=weekend.tables(w).get(step,[])
@@ -563,14 +581,13 @@ def draw(a,W,H):
             text(296,157+y,'Danni' if fault else 'Box pronto' if can_start else 'Fermo',9,width=71)
             btn(419,146+y,107,23,'Inizia','start_driver' if can_start else None,i,'#444a49' if can_start else '#242626',12)
             ready_count+=bool(can_start)
-        for j,row in enumerate(rows[::2]):
+        for j,(team,active,wet) in enumerate(weekend.team_status(rows,trace,now,c.get('sets'))):
             x=117+35*j
-            badge=a.skin.badges[row[0]].resize((round(27*u),round(26*u)))
+            badge=a.skin.badges[team].resize((round(27*u),round(26*u)))
             out.paste(badge,xy(x,301))
-            start=748+12*(j-1)
-            active=sum(trace[p]<=now<trace[p+1] for p in range(start,start+12,2)) if j else 0
             d.ellipse(box(x+9,329,8,8),fill='#ff3029' if active else '#393e40')
-            text(x+17,349,str(active),10,width=14)
+            tyre_icon(x+5,339,wet)
+            if active:text(x+25,334,str(active),8,width=9)
         fill(113,360,296,62,dark)
         for i in range(2):
             y=363+29*i

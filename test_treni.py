@@ -1,7 +1,7 @@
 from career import Career
 from pathlib import Path
 from itertools import combinations
-import tempfile,sys,copy,treni,partenza
+import tempfile,sys,copy,treni,partenza,weekend
 
 with tempfile.TemporaryDirectory() as tmp:
     a=Career(Path(sys.argv[1]),Path(tmp))
@@ -17,7 +17,23 @@ with tempfile.TemporaryDirectory() as tmp:
         a.action('tick',0);a.action('tick',0)
         a.action('room',2);a.action('load_page',0)
     begin()
-    click('depart');click('arrive');click('boxes');click('tyres')
+    click('depart');click('arrive');click('tactic')
+    rows=weekend.prepare(a,0)['rows']
+    dry=weekend.forecast(a,None,0,rows)
+    assert not any(wet for _,_,wet in weekend.team_status(rows,dry,0))
+    # Una sola auto sul bagnato basta per la spia blu, anche dopo il rientro.
+    rows[3][5]=5
+    mixed=weekend.forecast(a,None,0,rows)
+    assert mixed is not dry
+    trace=[0]*882
+    trace[748:750]=[100,200]
+    trace[754:756]=[140,240]
+    trace[878:880]=[140,200]
+    for now,count in ((99,0),(100,1),(140,2),(200,1),(240,0)):
+        status=weekend.team_status(rows,trace,now)
+        assert status[1]==(rows[2][0],count,True)
+        assert status[-1]==(rows[-1][0],int(140<=now<200),False)
+    click('boxes');click('tyres')
     click('set',0);click('back_tyres')
     click('return_gp');click('gp_run',0)
     r=a.cargo['sets'][0]
@@ -72,8 +88,16 @@ with tempfile.TemporaryDirectory() as tmp:
     begin()
     a.setups['0']=[30,30,9,5,100,1]
     a.action('load_page',1);a.action('tyre',9)
-    click('depart');click('arrive')
-    for i in range(6):
+    click('depart');click('arrive');click('tactic')
+    rows=weekend.prepare(a,0)['rows']
+    trace=weekend.forecast(a,None,0,rows)
+    assert all(wet for _,_,wet in weekend.team_status(rows,trace,0))
+    click('live')
+    assert trace[748:880]==a.samples[748:880]
+    resume()
+    assert a.screen=='monitor_gp' and trace[748:880]==a.samples[748:880]
+    click('finish_live')
+    for i in range(1,6):
         if i:a.action('calendar',0)
         a.action('gp_run',i)
     wet=a.weekends['0']['transport']['sets'][0]

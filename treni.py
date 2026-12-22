@@ -41,12 +41,15 @@ def validate(c):
             or type(r.get('plan'))!=list or len(r['plan'])!=3 or any(type(n)!=int or n not in choices(r) for n in r['plan'])):
             raise ValueError('Strategia gomme non valida')
 
+def session_seed(seed,gp,w,phase,key):
+    offset={'fp2':1,'fp3':2,'warmup':3,'1':4+len(w.get('runs',[]))}.get(key,0)
+    if phase==0:offset+=17*len(w.get("practice_history",{}).get(key,[]))
+    return (seed+gp+offset*65537)&0xffffffff
+
 def run(a,w,phase,key,stint,tank,monitor):
     import native
     rows=w['rows']
-    offset={'fp2':1,'fp3':2,'warmup':3,'1':4+len(w.get('runs',[]))}.get(key,0)
-    if phase==0:offset+=17*len(w.get("practice_history",{}).get(key,[]))
-    args=(a.lap_data,a.gp_index,phase,(a.seed+a.gp_index+offset*65537)&0xffffffff,rows)
+    args=(a.lap_data,a.gp_index,phase,session_seed(a.seed,a.gp_index,w,phase,key),rows)
     if not a.cargo:return native.weekend(*args)
     racks=init(a,rows)
     staff=a.engineers.pit_staff(a)
