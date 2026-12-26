@@ -146,3 +146,32 @@ with tempfile.TemporaryDirectory() as tmp:
     assert w['runs']==[[0,2],[12,10]] and weekend.remaining(w)==[0,0]
     assert weekend.stage(w)==4
     print('Rientro, cambio treno, assetto, rifornimento e ripartenza OK')
+
+    a.start()
+    a.seed=1997
+    a.action('tick',0);a.action('tick',0);a.action('room',2);a.action('load_page',0)
+    click('depart');click('arrive')
+    for step in range(5):
+        if step:click('calendar')
+        click('gp_run',step)
+    click('calendar');click('wall')
+    assert a.telemetry[853]==0 and a.telemetry[400]==a.telemetry[410]==1
+    initial=a.telemetry[405]
+    click('wall_style',1);click('wall_next');click('wall_next')
+    assert a.telemetry[853]==2 and 0<a.telemetry[405]<initial
+    assert a.telemetry[402]>0 and a.telemetry[403]>0
+    snapshot=a.telemetry[:]
+    click('wall_style',2)
+    a.refresh();a.start(0)
+    assert a.screen=='monitor_gp' and a.telemetry[400:]==snapshot[400:]
+    assert a.cargo['wall'][-1]==[20,-20] and len(a.weekends['0']['sessions'])==2
+    laps=a.tracks[0][0]
+    a.cargo['wall'].extend([a.cargo['wall'][-1][:] for _ in range(laps-3)])
+    click('wall_next')
+    assert a.telemetry[852] and a.telemetry[853]==laps
+    finish=a.telemetry[863]
+    click('wall_finish')
+    assert a.weekends['0']['race_ms']==finish and len(a.weekends['0']['sessions'])==3
+    a.refresh();a.start(0)
+    assert a.weekends['0']['race_orders'][2]==[20,-20]
+    print('Muretto, ordini separati, telemetria, ripresa e arrivo OK')

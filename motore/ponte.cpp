@@ -611,9 +611,31 @@ extern "C" int weekend375(const char* data,int n,int gp,int fase,unsigned seed,
    }
    return 24;
   }
+  // Solo gara: 0..399 stili dei due piloti per giro del leader.
+  bool muro=monitor&&monitor[850]==3751;
+  int limiteGiri=muro?monitor[851]:-1;
+  array<int,2> nostri{};
+  if(muro){
+   check(limiteGiri>=-1&&limiteGiri<=laps,"Giro muretto");
+   for(auto r:gr.partenti())for(int i=0;i<2;i++)if(r.id==rows[i*stride+1]+1){
+    nostri[i]=r.id;
+    auto& x=autoD.at(r.id);
+    x.comandi.emplace();x.comandi->squadra=rows[0]+1;
+    x.comandi->campo38=mix?mix[i]:30;
+    x.ramo708.emplace();x.ramo708->usa14=true;
+   }
+  }
   Crono corsa(gr,c,laps,piani,move(autoD),gomme,seed);
+  int ultimoOrdine=-1;
   int campione=clima?camp(0):0;
   while(!corsa.stato().finita()&&corsa.ora()<4000000){
+   int giro=corsa.giriLeader();
+   if(giro==limiteGiri&&giro<laps)break;
+   if(muro&&giro!=ultimoOrdine&&giro<laps){
+    ultimoOrdine=giro;
+    for(int i=0;i<2;i++)if(nostri[i]&&corsa.stato().leggi(nostri[i]).attiva())
+     corsa.comando(nostri[i],0,monitor[2*giro+i]);
+   }
    int ms=corsa.ora()*10;
    if(clima&&camp(ms)!=campione){
     campione=camp(ms);
@@ -622,7 +644,21 @@ extern "C" int weekend375(const char* data,int n,int gp,int fase,unsigned seed,
    corsa.aggiorna();
   }
   if(monitor)monitor[863]=corsa.ora()*10;
-  check(corsa.stato().finita(),"GP incompleto");
+  check(corsa.stato().finita()||corsa.giriLeader()==limiteGiri,"GP incompleto");
+  if(muro){
+   monitor[852]=corsa.stato().finita();
+   monitor[853]=corsa.giriLeader();
+   for(int i=0;i<2;i++)if(nostri[i]){
+    auto& a=corsa.stato().leggi(nostri[i]);auto& x=corsa.dati(nostri[i]);
+    int* dati=monitor+400+10*i;
+    dati[0]=!a.attiva()&&!a.arrivo?2:a.arrivo||corsa.stato().finita()?3:1;
+    dati[1]=max(0,a.giro-1);
+    dati[2]=int(round(x.ultimoGiro*10));dati[3]=int(round(x.migliore*10));
+    dati[4]=a.piano.coda.front().giro;
+    dati[5]=max(0,x.pista.riserva);dati[6]=a.box||!a.attiva()?0:int(round(x.pista.v));
+    dati[7]=x.gomme.condizione;dati[8]=int(round(x.residuoMotore));dati[9]=a.box;
+   }
+  }
   auto ordine=corsa.stato().classifica();
   for(auto r:ordine){
    auto& a=corsa.stato().leggi(r.id);auto& x=corsa.dati(r.id);

@@ -269,6 +269,35 @@ def simulation(a):
     trial.screen='ufficio_gp'
     return trial
 
+def pitwall(a,cmd,n=0):
+    c=a.cargo
+    a.gp_index=c['gp']
+    if stage(entry(a,a.gp_index))!=5:return
+    if cmd=='wall':
+        import partenza,sinistri
+        rows=entry(a,a.gp_index)['rows']
+        if any(rows[i][18] and sinistri.faults(a,car) for i,car in enumerate(partenza.seats(a))):
+            partenza.action(a,'service_gp',0)
+            a.box_notice='Ripara la vettura o assegna la riserva'
+            return
+        c['wall']=[c.get('style',[0,0])[:]]
+    orders=c['wall']
+    if cmd=='wall_style' and n in range(4):
+        i,j=divmod(n,2)
+        if a.telemetry[400+10*i]!=1 or a.telemetry[852]:return
+        orders[-1][i]=max(-100,min(100,orders[-1][i]+20*(2*j-1)))
+        a.store()
+        return
+    if cmd=='wall_finish':
+        a.screen='ufficio_gp'
+        return action(a,'gp_run',5)
+    if cmd=='wall_next' and not a.telemetry[852]:
+        orders.append(orders[-1][:])
+    elif cmd not in ('wall','resume_wall'):return
+    a.telemetry=action(simulation(a),'gp_run',5,True)
+    a.screen='monitor_gp'
+    a.store()
+
 def live(a,resume=False,driver=None):
     c=a.cargo
     a.gp_index=c['gp']
@@ -420,7 +449,15 @@ def action(a,cmd,n,preview=False):
     for idx,row in enumerate(w['rows']):
         row[7]=int(wet)
         if idx>=2:row[5]=5 if wet else 2
+    if n==5 and 'wall' in c:
+        orders=c['wall']
+        monitor[850:852]=[3751,len(orders)-1 if preview else -1]
+        for lap in range(a.tracks[gp][0]):
+            monitor[2*lap:2*lap+2]=orders[min(lap,len(orders)-1)]
     result=treni.run(a,w,phase,key,stint,tank,monitor,climate)
+    if n==5 and 'wall' in c:
+        if preview:return monitor
+        w['race_orders']=c.pop('wall')
     if n<5:
         stint=[tank[8+i] if monitor[306+i] else v for i,v in enumerate(stint)]
         if preview=='pit':return result,tank,w['tyre_history'][key]

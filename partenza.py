@@ -66,6 +66,12 @@ def restore(a,c):
     if type(c.get('wait_ms',0))!=int or not 0<=c.get('wait_ms',0)<max(weekend.LIMITS):raise ValueError('Attesa')
     style=c.get('style',[0,0])
     if type(style)!=list or len(style)!=2 or any(type(v)!=int or v not in range(-100,101,20) for v in style):raise ValueError('Stile')
+    if 'wall' in c:
+        orders=c['wall']
+        if (not c['away'] or 'live' in c or weekend.stage(weekend.entry(a,c['gp']))!=5
+                or type(orders)!=list or not 1<=len(orders)<=1+a.tracks[c['gp']][0]
+                or any(type(row)!=list or len(row)!=2 or any(type(v)!=int or v not in range(-100,101,20)
+                       for v in row) for row in orders)):raise ValueError('Muretto')
     if 'solo' in c and ('live' not in c or type(c['solo'])!=int or c['solo'] not in (0,1)):raise ValueError('Pilota in pista')
     if 'stagger' in c:
         v=c['stagger']
@@ -193,7 +199,12 @@ def change_fuel(c,w,step,cmd,n):
 def action(a,cmd,n):
     c=a.cargo
     a.box_notice=''
-    if a.screen=='monitor_gp':return weekend.advance(a,cmd,n)
+    if a.screen=='monitor_gp':
+        if 'wall' in c:
+            if cmd in ('wall_next','wall_finish','wall_style'):return weekend.pitwall(a,cmd,n)
+            return
+        return weekend.advance(a,cmd,n)
+    if cmd=='wall' and a.screen=='ufficio_gp':return weekend.pitwall(a,cmd)
     if cmd=='reload':
         if a.engineers.heads[4] is not None and a.season.today==a.season.dates[c['gp']] and not c['auto']:
             automatic(a);c['auto']=True;a.store()
@@ -582,6 +593,35 @@ def draw(a,W,H):
             tyre_icon(x+1,437,wet)
             d.ellipse(box(x+24,442,9,9),fill='#ff3129' if active else '#3f4749')
         return count
+    if page=='monitor_gp' and 'wall' in c:
+        m=a.telemetry
+        fill(91,16,458,444,dark)
+        text(320,39,f'MURETTO   •   Giri {m[853]} / {a.tracks[gp][0]}   •   '+weekend.clock(m[863]),14,gold,428)
+        for i in range(2):
+            x=102+223*i
+            fill(x,60,213,330,'#292d30')
+            fill(x,60,213,33,'#20376a')
+            text(x+106,76,a.drivers[a.pair[i]],13,width=195)
+            status,laps,last,best,stop,fuel,speed,tyres,engine,pit=m[400+10*i:410+10*i]
+            text(x+106,111,'Ai box' if pit and status==1 else ('Non qualificato','In pista','Ritirato','Arrivato')[status],12,gold)
+            if not status:continue
+            data=[('Giri completati',str(laps)),('Ultimo giro',prove.clock(last/1000) if last else '—'),
+                  ('Migliore',prove.clock(best/1000) if best else '—'),
+                  ('Prossima sosta',str(stop) if status==1 and laps<stop<=a.tracks[gp][0] else '—'),
+                  ('Carburante',f'{fuel/10000:.1f} L'),('Velocità',f'{speed} km/h'),
+                  ('Gomme',str(tyres)+'%'),('Motore',str(engine)+'%')]
+            for j,(label,val) in enumerate(data):
+                y=139+24*j
+                text(x+60,y,label,11,width=112)
+                text(x+164,y,val,11,gold,90)
+            if status==1 and not m[852]:
+                text(x+106,338,'Stile '+format(c['wall'][-1][i],'+d'),12)
+                for j,label in enumerate(('Prudente','Aggressivo')):
+                    btn(x+7+j*102,353,96,26,label,'wall_style',2*i+j,size=11)
+        text(320,401,'TV',9,'#929799')
+        if not m[852]:btn(102,414,210,30,'Giro successivo','wall_next',0,green,12)
+        btn(325,414,213,30,'Risultati' if m[852] else 'Completa gara','wall_finish',size=12)
+        return out
     if page=='monitor_gp':
         state=c['live']
         fill(101,10,443,415,dark)
@@ -750,6 +790,7 @@ def draw(a,W,H):
                 fill(466,y+2,65,24,'#111312')
                 text(498,y+14,label,15,'#52d85c',61)
                 hit(466,y,65,28,'gp_run',i)
+        if step==5:btn(213,435,216,26,'Muretto gara','wall',0,green,12)
         if step==3:
             for i,v in enumerate(weekend.plan(w)):
                 x=105+218*i

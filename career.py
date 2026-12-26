@@ -227,7 +227,8 @@ class Career(Offices):
         self.screen=self.return_to='office'
         if self.cargo and self.cargo['away']:
             self.track=self.cargo['gp']
-            if 'live' in self.cargo:weekend.live(self,True)
+            if 'wall' in self.cargo:weekend.pitwall(self,'resume_wall')
+            elif 'live' in self.cargo:weekend.live(self,True)
             elif weekend.entry(self,self.track):weekend.open_gp(self,self.track)
             else:self.screen='ufficio_gp'
 

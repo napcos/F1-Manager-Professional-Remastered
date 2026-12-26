@@ -58,7 +58,7 @@ struct Dinamica {
  float residuoMotore=100,perditaGiro=0;
  int stileProve=0;
  int massa,scala=1000,tempoBox=0,emergenze=0;
- double arrivo=0,ultimo=0,migliore=0;
+ double arrivo=0,ultimo=0,migliore=0,ultimoGiro=0;
  Dinamica(const Circuito& c,Motore m,int a,int b,int dato196,int grammi,
           array<int,5> cambio={15,28,40,52,60},int stile=0):motore(m),attributoA(a),attributoB(b),massa(grammi){
   datoPilota=dato196;
@@ -72,7 +72,7 @@ class Crono {
  Circuito circuito;
  Pneumatici pneumatici;
  Sequenza rng;
- int tempo=0;
+ int tempo=0,completati=0;
  int giri;
  Gara gara;
  map<int,Dinamica> autoD;
@@ -124,6 +124,7 @@ public:
   }
   gara.via();
  }
+ int giriLeader()const{return completati;}
  const Gara& stato()const{return gara;}
  void bilancia(int id,int posizione,float riferimento){
   autoD.at(id).bilancia(posizione,riferimento);
@@ -316,7 +317,9 @@ public:
    gara.avanza(e.id,e.metri);
    if(a.giro>1){
     x.residuoMotore=max(0.f,x.residuoMotore-x.perditaGiro);
+    completati=max(completati,a.giro-1);
     double giro=e.istante-x.ultimo;
+    x.ultimoGiro=giro;
     if(!x.migliore||giro<x.migliore)x.migliore=giro;
     if(x.condizioni){
      auto& k=*x.condizioni;
