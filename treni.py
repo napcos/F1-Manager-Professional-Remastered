@@ -61,7 +61,8 @@ def run(a,w,phase,key,stint,tank,monitor,climate):
     import partenza
     gears=[partenza.gears(a.cargo,car) for car in partenza.seats(a)]
     mix=[partenza.mixture(a.cargo,car) for car in partenza.seats(a)]
-    result=native.weekend(*args,buffers,stint,tank,monitor,climate,gears,mix)
+    brakes=[partenza.brakes(a.cargo,car) for car in partenza.seats(a)]
+    result=native.weekend(*args,buffers,stint,tank,monitor,climate,gears,mix,brakes)
     history=[]
     for row,r,buf in zip(rows,racks,buffers):
         if not stint[len(history)]:

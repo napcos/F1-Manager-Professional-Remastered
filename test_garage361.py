@@ -46,6 +46,8 @@ with tempfile.TemporaryDirectory() as tmp:
         a.render(width,height)
         assert gear_position(a.buttons,70,-1)==65
         assert gear_position(a.buttons,70,width)==129
+        assert gear_position(a.buttons,47,-1,'brakes')==0
+        assert gear_position(a.buttons,47,width,'brakes')==94
         for left,_,right,_,op in a.buttons:
             if op[0]=='gear':assert gear_position(a.buttons,op[1],(left+right)/2)==op[1]
     a.gear_preview=129
@@ -58,6 +60,7 @@ with tempfile.TemporaryDirectory() as tmp:
     import native,window,effects
     from unittest.mock import patch
     events=iter([(native.DOWN,353,149),(native.MOTION,340,181),(native.UP,335,180),
+                 (native.DOWN,390,239),(native.MOTION,418,241),(native.UP,454,244),
                  (native.DOWN,355,149),(native.BLUR,0,0),(native.UP,360,149),(native.QUIT,0,0)])
     def read(e,t):
         e.kind,e.x,e.y=next(events)
@@ -66,6 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with patch.object(native,'read',read),patch.object(effects,'Cursors'):
         window.run(a,640,480)
     assert partenza.gears(a.cargo,0)==[6,28,40,52,60]
+    assert partenza.brakes(a.cargo,0)==94
     print('drag OK')
     click('gear',26)
     click('mix',0)
@@ -73,8 +77,10 @@ with tempfile.TemporaryDirectory() as tmp:
     click('mix',64)
     assert partenza.mixture(a.cargo,0)==64
     click('mix',45)
+    click('brakes',64)
     assert partenza.gears(a.cargo,0)[0]==27
     click('save_setup');click('default_setup')
+    assert partenza.brakes(a.cargo,0)==47
     assert a.setups['0'][:3]==[30,30,9]
     assert partenza.gears(a.cargo,0)==list(partenza.GEARS)
     assert partenza.mixture(a.cargo,0)==30
@@ -91,6 +97,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert a.cargo['mix']['0']==a.cargo['saved_mix']['0']==64
     assert a.cargo['saved_setup']['0']==[35,25,10]
     assert partenza.seats(a)==[2,1]
+    assert partenza.brakes(a.cargo,2)==64 and partenza.brakes(a.cargo,1)==47
     assert partenza.mixture(a.cargo,2)==45 and partenza.mixture(a.cargo,1)==30
     assert partenza.gears(a.cargo,2)[0]==27 and partenza.gears(a.cargo,1)[0]==15
     click('gp_run')

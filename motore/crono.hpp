@@ -43,7 +43,7 @@ struct Dinamica {
  int slick=2;
  optional<Comandi> comandi;int datoPilota=0;
  optional<RischioVettura> ramo708;
- int indice30=0,mediaAli=0,campo14=0;bool montata=false;
+ int indice30=0,mediaAli=0,campo14=47;bool montata=false;
  Treno gomme{2,100};
  optional<BoxGestito> boxGestito;
  optional<Corsia> corsia;
@@ -329,7 +329,7 @@ public:
     auto& r=*x.rischio;r.penalita=false;
     int soglia=x.ramo708->soglia(x.indice30,x.mediaAli,x.campo14,x.condizioni&&x.condizioni->piove,x.gomme.pioggia);
     r.errore.punto=puntoEvento(soglia,circuito.metri,rng);
-   }else if(x.rischio)x.rischio->nuovoGiro(circuito.metri,x.condizioni&&x.condizioni->piove,rng);
+   }else if(x.rischio)x.rischio->nuovoGiro(circuito.metri,x.condizioni&&x.condizioni->piove,rng,x.campo14);
    s.indice=0;s.fine=0;s.freno=0;
    if(!x.corsia&&a.piano.coda.front().giro==a.giro){
     bool acqua=x.condizioni&&x.condizioni->piove;

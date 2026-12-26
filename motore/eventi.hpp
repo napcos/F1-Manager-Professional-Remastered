@@ -2,6 +2,9 @@
 #include "duelli.hpp"
 namespace officina {
 // Ramo B1F8F, campo +708 diverso da zero, vettura in movimento.
+inline int rischioFreni(int posizione){
+ return -int(float(40.-posizione*0.851063829787234));
+}
 struct RischioVettura {
  int campo710Indicizzato=0,riferimento730=30,codice5d4=0;
  bool usa14=false,sessione6=true;
@@ -11,7 +14,7 @@ struct RischioVettura {
   int v=(100-indice30)/2+campo710Indicizzato/2+campo710Indicizzato/3;
   v+=6*std::clamp(riferimento730-mediaAli,-5,5);
   if(pioggia)v+=13+(treno10?0:30);
-  if(usa14)v-=int(float(40.-campo14*0.851063829787234));
+  if(usa14)v+=rischioFreni(campo14);
   if(sessione6){
    v+=codice5d4==1?10:codice5d4==2?-40:codice5d4==4?20:0;
    v=std::max(0,v);
@@ -60,9 +63,9 @@ struct RischioIA {
  EventoPista errore{};
  int lievi=0,ritiro=0;
  bool penalita=false;
- void nuovoGiro(int metri,bool pioggia,Sequenza& s){
+ void nuovoGiro(int metri,bool pioggia,Sequenza& s,int freni=47){
   penalita=false;
-  errore.punto=puntoEvento(sogliaIA(0,parametro,scarto,pioggia,s),metri,s);
+  errore.punto=puntoEvento(max(0,sogliaIA(0,parametro,scarto,pioggia,s)+rischioFreni(freni)),metri,s);
  }
 };
 }

@@ -20,16 +20,19 @@ with tempfile.TemporaryDirectory() as tmp:
     weather=(series,0)
     assert weekend.reading(weather,259459)[0]!=3 and weekend.reading(weather,259460)[0]==3
     clear=(series[:5]*112,0)
-    def practice(climate,gears=None,mix=None,fuel=None):
+    def practice(climate,gears=None,mix=None,fuel=None,brakes=None):
         trace=[0]*308
         trace[197]=3600000
         trace[198:220]=[500000]*22
         trace[198]=1000
         trace[199]=300000
-        native.weekend(a.lap_data,0,0,42,rows,stint=[6,0],monitor=trace,weather=climate,gears=gears,mix=mix,fuel=fuel)
+        native.weekend(a.lap_data,0,0,42,rows,stint=[6,0],monitor=trace,weather=climate,gears=gears,mix=mix,fuel=fuel,brakes=brakes)
         return trace
     wet=practice(weather)
     dry=practice(clear)
+    assert practice(clear,brakes=[47,94])==dry
+    for conditions in (clear,weather):
+        assert practice(conditions,brakes=[27,47])[11]>practice(conditions,brakes=[65,47])[11]
     default=[15,28,40,52,60]
     short=[5,8,11,14,16]
     assert practice(clear,[default,short])==dry

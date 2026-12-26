@@ -5,10 +5,11 @@ import time
 
 def gear_position(buttons,selected,x,control='gear'):
     # Mantieni il rapporto selezionato anche se il mouse cambia riga.
-    start=selected//65*65
+    count=95 if control=="brakes" else 65
+    start=selected//count*count
     for _,_,right,_,(cmd,n) in buttons:
-        if cmd==control and start<=n<start+65 and x<right:return n
-    return start+64
+        if cmd==control and start<=n<start+count and x<right:return n
+    return start+count-1
 
 def run(view,width,height,once=False):
     import native
@@ -185,7 +186,7 @@ def run(view,width,height,once=False):
                         if in_office() and not view.desk.dialog and not view.desk.shortcuts and (op is None or view.desk.hit(x,y)):
                             pressed=(op,time.monotonic()+.28)
                         elif view.clean:cmd=('clean',0)
-                        elif career and op and op[0] in ('gear','mix'):
+                        elif career and op and op[0] in ('gear','mix','brakes'):
                             drag=op
                             preview=op[0]+'_preview'
                             setattr(view,preview,op[1])

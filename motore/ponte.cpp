@@ -362,8 +362,8 @@ extern "C" int clima368(const char* data,int n,int gp,unsigned seed,int* out) no
  }catch(...){return 0;}
 }
 
-extern "C" int weekend371(const char* data,int n,int gp,int fase,unsigned seed,
-                           const int* rows,int* out,int* tyres,const int* stint,int* fuel,int* monitor,const int* clima,int baseMs,const int* gears,const int* mix) noexcept {
+extern "C" int weekend374(const char* data,int n,int gp,int fase,unsigned seed,
+                           const int* rows,int* out,int* tyres,const int* stint,int* fuel,int* monitor,const int* clima,int baseMs,const int* gears,const int* mix,const int* brakes) noexcept {
  using namespace officina;
  if(!data||n!=94944||gp<0||gp>=17||fase<0||fase>2||!rows||!out)return -1;
  try {
@@ -404,6 +404,13 @@ extern "C" int weekend371(const char* data,int n,int gp,int fase,unsigned seed,
      check(cambio[j]>(j?cambio[j-1]:0) && cambio[j]<=65,"Cambio");
     }
     x.corr.fasce=rapporti(cambio);
+   }
+   if(brakes&&i<2){
+    // F1.EXE 1ca3a..1ca64. Il profilo include già il contributo del pilota.
+    x.campo14=brakes[i];
+    check(x.campo14>=0&&x.campo14<=94,"Freni");
+    float scarto=float(30.-x.campo14*(30./47.));
+    x.profilo.campo54=float(x.profilo.campo54*(1.L-scarto*.01f));
    }
    int aria=mix&&i<2?mix[i]:30;
    if(mix&&i<2){

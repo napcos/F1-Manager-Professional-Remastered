@@ -26,6 +26,9 @@ def ready(a):
 
 GEARS=(15,28,40,52,60)
 
+def brakes(c,car):
+    return c.get('brakes',{}).get(str(car),47)
+
 def mixture(c,car):
     return c.get('mix',{}).get(str(car),30)
 
@@ -94,6 +97,10 @@ def restore(a,c):
                 if total+sum(r[2][8+i] for r in runs)>weekend.remaining(w)[i]:raise ValueError('Limite giri')
     state=c.get('live',[1,0,0])
     if type(state)!=list or len(state)!=3 or any(type(v)!=int or not 0<=v<=32 for v in state) or not state[0] or 1 in state[1:]:raise ValueError('Monitor')
+    for key in ('brakes','saved_brakes'):
+        table=c.get(key,{})
+        if (type(table)!=dict or set(table)-{'0','1','2'} or
+                any(type(v)!=int or not 0<=v<=94 for v in table.values())):raise ValueError('Freni')
     for key in ('mix','saved_mix'):
         table=c.get(key,{})
         if (type(table)!=dict or set(table)-{'0','1','2'} or
@@ -248,7 +255,9 @@ def action(a,cmd,n):
         car=a.boxcar
         row=settings(a,car)
         key=str(car)
-        if cmd=='mix' and n in range(65):
+        if cmd=='brakes' and n in range(95):
+            c.setdefault('brakes',{})[key]=n
+        elif cmd=='mix' and n in range(65):
             c.setdefault('mix',{})[key]=n
         elif cmd=='gear' and n in range(325):
             c.setdefault('gears',{})[key]=move_gear(gears(c,car),n)
@@ -256,18 +265,22 @@ def action(a,cmd,n):
             c.setdefault('saved_setup',{})[key]=row[:3]
             c.setdefault('saved_gears',{})[key]=gears(c,car)
             c.setdefault('saved_mix',{})[key]=mixture(c,car)
+            c.setdefault('saved_brakes',{})[key]=brakes(c,car)
         elif cmd=='load_setup' and key in c.get('saved_setup',{}):
             row[:3]=c['saved_setup'][key]
             c.setdefault('gears',{})[key]=list(c.get('saved_gears',{}).get(key,GEARS))
             c.setdefault('mix',{})[key]=c.get('saved_mix',{}).get(key,30)
+            c.setdefault('brakes',{})[key]=c.get('saved_brakes',{}).get(key,47)
         elif cmd=='default_setup':
             row[:3]=prove.BASE[:3]
             c.get('gears',{}).pop(key,None)
             c.get('mix',{}).pop(key,None)
+            c.get('brakes',{}).pop(key,None)
         elif cmd=='copy_setup' and n in range(3) and c['cars'][n]:
             settings(a,n)[:3]=row[:3]
             c.setdefault('gears',{})[str(n)]=gears(c,car)
             c.setdefault('mix',{})[str(n)]=mixture(c,car)
+            c.setdefault('brakes',{})[str(n)]=brakes(c,car)
         elif cmd=='adjust' and n in range(6):
             k,j=divmod(n,2)
             lo,hi,delta=prove.LIMITS[k]
@@ -455,6 +468,15 @@ def draw(a,W,H):
         fill(325,99,128,3,'#696e70')
         fill(325+2*value,94,2,12,gold)
         for pos in range(65):hit(325+2*pos,76,2,50,'mix',pos)
+        balance=getattr(a,'brakes_preview',None)
+        if balance is None:balance=brakes(c,car)
+        fill(325,214,130,50,dark)
+        text(390,223,'Bilanciamento freni',10,gold,width=125)
+        text(390,255,str(balance),10)
+        fill(326,238,128,3,'#696e70')
+        fill(389,232,2,14,'white')
+        fill(326+balance*126/94,232,2,14,'#ff4538')
+        for pos in range(95):hit(325+130*pos/95,214,130/95,50,'brakes',pos)
         fill(325,145,130,50,dark)
         ratios=gears(c,car)
         preview=getattr(a,'gear_preview',None)
