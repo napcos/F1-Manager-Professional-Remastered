@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess
 
 ROOT=Path(__file__).resolve().parent
-OPTIONS=('index','roster','offices','economy','finance','technical','laps','cargo','calendar')
+OPTIONS=('index','roster','offices','economy','finance','technical','laps','cargo','climate','calendar')
 
 def read_data(iso,key):
     if iso is None:

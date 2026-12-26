@@ -99,7 +99,7 @@ try {
     Invoke-Compiler @('main.cpp','-o',$reader)
     Invoke-Compiler @('gallery.cpp','-o',$gallery)
     Export-DiscData $reader '' 'index'
-    foreach ($key in 'roster','offices','economy','finance','technical','laps','cargo','calendar') {
+    foreach ($key in 'roster','offices','economy','finance','technical','laps','cargo','climate','calendar') {
         Export-DiscData $reader "--$key" $key
     }
     Export-DiscData $gallery '--pack' 'risorse03.bin'

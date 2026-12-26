@@ -8,6 +8,13 @@ int main(int argc,char** argv)try{
 #ifdef _WIN32
  _setmode(_fileno(stdout),_O_BINARY);
 #endif
+ if(argc==3&&string(argv[2])=="--climate"){
+  Disc d(argv[1]);auto b=d.get("F1.EXE"),p=d.get("DATA97_I/STRECKEN.DAT");
+  check(b.size()==2128586&&p.size()==156496*17,"Clima");
+  cout.write(b.data()+0x1ee600+0xfc20,108);
+  for(int i=0;i<17;i++)cout.write(p.data()+i*156496+156476,4);
+  return 0;
+ }
  if(argc==3&&string(argv[2])=="--cargo"){
   Disc d(argv[1]);auto b=d.get("F1.EXE");
   check(b.size()==2128586,"Edizione inattesa");

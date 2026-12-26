@@ -34,6 +34,7 @@ class Career(Offices):
     def __init__(self,iso,base):
         super().__init__(iso,base/'note.json')
         self.desk=Desk(iso)
+        self.climate=read_data(iso,'climate')
         self.lap_data=read_data(iso,'laps')
         self.base_laps=self.lap_data
         self.source_laps=self.base_laps

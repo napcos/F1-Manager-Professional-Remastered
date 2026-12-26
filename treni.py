@@ -46,7 +46,7 @@ def session_seed(seed,gp,w,phase,key):
     if phase==0:offset+=17*len(w.get("practice_history",{}).get(key,[]))
     return (seed+gp+offset*65537)&0xffffffff
 
-def run(a,w,phase,key,stint,tank,monitor):
+def run(a,w,phase,key,stint,tank,monitor,climate):
     import native
     rows=w['rows']
     args=(a.lap_data,a.gp_index,phase,session_seed(a.seed,a.gp_index,w,phase,key),rows)
@@ -58,7 +58,7 @@ def run(a,w,phase,key,stint,tank,monitor):
         idx=r['plan'][0]-1
         row[5:7]=[r['types'][idx],r['life'][idx]]
         buffers.append(r['types']+r['life']+r['plan']+[r['wet']]+staff)
-    result=native.weekend(*args,buffers,stint,tank,monitor)
+    result=native.weekend(*args,buffers,stint,tank,monitor,climate)
     history=[]
     for row,r,buf in zip(rows,racks,buffers):
         if not stint[len(history)]:

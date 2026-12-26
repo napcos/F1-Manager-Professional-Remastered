@@ -12,8 +12,8 @@ with tempfile.TemporaryDirectory() as tmp:
         a.action(cmd,n)
     def resume():
         a.refresh();a.start(0)
-    def begin():
-        a.start();a.seed=1997
+    def begin(seed=1997):
+        a.start();a.seed=seed
         a.action('tick',0);a.action('tick',0)
         a.action('room',2);a.action('load_page',0)
     begin()
@@ -85,8 +85,7 @@ with tempfile.TemporaryDirectory() as tmp:
     print('Melbourne',hist)
     assert [i+1 for i,(x,y) in enumerate(zip(hist['before'],hist['after'])) if y<x]==[3,4,6]
     assert w['transport']['sets'][0]['life']==hist['after']
-    begin()
-    a.setups['0']=[30,30,9,5,100,1]
+    begin(23)
     a.action('load_page',1);a.action('tyre',9)
     click('depart');click('arrive');click('tactic')
     rows=weekend.prepare(a,0)['rows']

@@ -1,5 +1,6 @@
 """Interfaccia al motore incorporato oppure alla libreria di sviluppo."""
 import ctypes as c
+from functools import lru_cache
 from pathlib import Path
 import os
 if os.name=="nt":lib=c.CDLL(str(Path(__file__).with_name("core.dll")))
@@ -211,8 +212,16 @@ def laps(data,team,driver,gp,setup,bonus,series=(0,0,0)):
         raise ValueError('Prova in pista non riuscita')
     return tuple(out)
 
-_weekend=bind('weekend351',I,S,I,I,I,c.c_uint32,P,P,P,P,P,P)
-def weekend(data,gp,phase,seed,rows,racks=None,stint=None,fuel=None,monitor=None):
+
+_climate=bind('clima368',I,S,I,I,c.c_uint32,P)
+@lru_cache(maxsize=64)
+def climate(data,gp,seed):
+    samples=(I*560)()
+    if not _climate(data,len(data),gp,seed,samples):raise ValueError('Clima circuito')
+    return tuple(samples)
+
+_weekend=bind('weekend368',I,S,I,I,I,c.c_uint32,P,P,P,P,P,P,P,I)
+def weekend(data,gp,phase,seed,rows,racks=None,stint=None,fuel=None,monitor=None,weather=None):
     if len(rows)!=24 or any(len(row) not in (19,22) for row in rows):raise ValueError('Iscritti non validi')
     buf=(I*(24*22))(*(v for row in rows for v in (row if len(row)==22 else [*row,0,0,0])))
     out=(I*(24*7))()
@@ -221,7 +230,10 @@ def weekend(data,gp,phase,seed,rows,racks=None,stint=None,fuel=None,monitor=None
     if stint is None:stint=[12,12] if phase==1 else [3,3]
     tank=(I*10)(*(fuel if fuel is not None else stint))
     console=(I*941)(*(monitor or []))
-    count=_weekend(data,len(data),gp,phase,seed,buf,out,raw,(I*2)(*stint),tank,console)
+    series,base=weather or (None,0)
+    if series is not None and (len(series)!=560 or not 0<=base<=28800000):raise ValueError('Meteo')
+    climate_data=(I*560)(*series) if series is not None else None
+    count=_weekend(data,len(data),gp,phase,seed,buf,out,raw,(I*2)(*stint),tank,console,climate_data,base)
     if monitor is not None:monitor[:]=console[:]
     if fuel is not None:fuel[:]=tank[:]
     if not 1<=count<=24:raise ValueError('Sessione non completata')

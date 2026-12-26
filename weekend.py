@@ -9,6 +9,20 @@ NAMES=('Libere 1','Libere 2','Libere 3','Qualifica','Warm-up','Gara')
 # Durate provvisorie, in millisecondi.
 LIMITS=tuple(m*60000 for m in (60,60,45,60,30))
 
+def climate_seed(a,gp):
+    return (a.seed+a.season.today.year+3*gp)&0xffffffff
+
+def weather(a,gp,w,n):
+    # Due turni per giornata. In attesa degli orari DOS, senza pausa fra i turni.
+    seed=(w or {}).get('climate_seed',climate_seed(a,gp))
+    return native.climate(a.climate,gp,(seed+n//2)&0xffffffff),LIMITS[n-1] if n%2 else 0
+
+def reading(series,ms):
+    data,base=series
+    i=5*min(111,(base+ms)//259460)
+    state,air,track,humidity,rain=data[i:i+5]
+    return state,air*64//100,track,humidity,rain
+
 def elapsed(w,n):
     return (w or {}).get('elapsed',{}).get(str(n),0)
 
@@ -29,7 +43,7 @@ def field(a,w,n):
     trace[198:220]=[rng.randrange(0,LIMITS[n]//4) for _ in range(22)]
     return trace
 
-def team_status(rows,trace,now,racks=None):
+def team_status(rows,trace,now,racks=None,weather_data=None):
     # La spia segnala le auto in pista. La gomma resta visibile anche ai box.
     status=[]
     for j in range(12):
@@ -40,6 +54,12 @@ def team_status(rows,trace,now,racks=None):
         active=0
         if j:
             start=748+12*(j-1)
+            if weather_data:
+                # Si conserva la scelta fatta all'ultima uscita, anche a pista cambiata.
+                wet=False
+                for car in (start,start+6):
+                    last=max((trace[k] for k in range(car,car+6,2) if trace[k+1] and trace[k]<=now),default=0)
+                    wet|=reading(weather_data,last)[0]==3
             for car in (start,start+6):
                 active+=any(trace[k]<=now<trace[k+1] for k in range(car,car+6,2))
         status.append((pair[0][0],active,wet))
@@ -49,10 +69,11 @@ def forecast(a,w,n,rows):
     gp=a.cargo['gp']
     phase=int(n==3)
     seed=treni.session_seed(a.seed,gp,w or {},phase,SESSION_KEYS[n])
-    key=(seed,gp,n,a.team,tuple(tuple(r) for r in rows[2:]))
+    climate=weather(a,gp,w,n)
+    key=(seed,gp,n,a.team,climate,tuple(tuple(r) for r in rows[2:]))
     if getattr(a,'forecast_key',None)!=key:
         t=field(a,w,n)
-        native.weekend(a.lap_data,gp,phase,seed,rows,stint=[0,0],monitor=t)
+        native.weekend(a.lap_data,gp,phase,seed,rows,stint=[0,0],monitor=t,weather=climate)
         a.forecast_key=key
         a.forecast_trace=t
     return a.forecast_trace
@@ -96,16 +117,18 @@ def prepare(a,gp):
                 score=[0]*9
                 setup=[25+5*((gp+team)%4),30+5*(team%3),9,2,100,0]
             rows.append([team,driver,*setup,*score,1+(team+car+gp)%2,0,*native.profile(a.rivals[team])])
-    # Stessa pista per tutta la griglia. Il meteo segue la prima vettura.
+    wet=reading(weather(a,gp,None,0),0)[0]==3
     for row in rows:
-        row[7]=rows[0][7]
+        row[7]=int(wet)
         if row[7]:row[5]=5
-    return dict(rows=rows,sessions=[])
+    return dict(rows=rows,sessions=[],climate_seed=climate_seed(a,gp))
 
 def restore(data):
     if not isinstance(data,dict):raise ValueError('Archivio GP')
     for key,w in data.items():
         if key not in {str(i) for i in range(17)} or not isinstance(w,dict):raise ValueError('GP')
+        if type(w.get('climate_seed',0))!=int or not 0<=w.get('climate_seed',0)<=0xffffffff:raise ValueError('Clima GP')
+        if type(w.get('race_ms',0))!=int or not 0<=w.get('race_ms',0)<=40000000:raise ValueError('Durata gara')
         rows=w.get('rows');sessions=w.get('sessions')
         if not isinstance(rows,list) or len(rows)!=24 or not isinstance(sessions,list) or not 1<=len(sessions)<=3:
             raise ValueError('Weekend incompleto')
@@ -376,7 +399,13 @@ def action(a,cmd,n,preview=False):
         for i,best,*_ in completed:
             row=w['rows'][i]
             if best and (not row[18] or best<row[18]):row[18]=best
-    result=treni.run(a,w,phase,key,stint,tank,monitor)
+    w.setdefault('climate_seed',climate_seed(a,gp))
+    climate=weather(a,gp,w,n)
+    wet=reading(climate,monitor[196])[0]==3
+    for idx,row in enumerate(w['rows']):
+        row[7]=int(wet)
+        if idx>=2:row[5]=5 if wet else 2
+    result=treni.run(a,w,phase,key,stint,tank,monitor,climate)
     if n<5:
         stint=[tank[8+i] if monitor[306+i] else v for i,v in enumerate(stint)]
         if preview=='pit':return result,tank,w['tyre_history'][key]
@@ -451,6 +480,7 @@ def action(a,cmd,n,preview=False):
     if n in (1,2,4):w.setdefault('extra',{})[str(n)]=result
     elif 'partial' not in w:w['sessions'].append(result)
     if n==5:
+        w['race_ms']=monitor[863]
         w['pit_times']=[monitor[864:867],monitor[867:870]]
         sinistri.race_end(a,w,result,monitor,gp,partenza.seats(a))
         w['transport']=c
@@ -487,7 +517,9 @@ def draw(a,W,H):
     a.skin.panel(out,rect(42,34,1356,742))
     text(70,80,f'GP {gp+1:02}   /   '+a.pages[0][gp],32,gold,610)
     laps=a.tracks[gp][0]
-    text(735,80,f'{laps} giri   •   '+('Pista bagnata' if w['rows'][0][7] else 'Pista asciutta'),21)
+    ms=w.get('race_ms',0) if view==5 else elapsed(w,view)
+    wet=reading(weather(a,gp,w,max(0,view)),ms)[0]==3 if 'climate_seed' in w else w['rows'][0][7]
+    text(735,80,f'{laps} giri   •   '+('Pista bagnata' if wet else 'Pista asciutta'),21)
     btn(1135,53,228,52,'‹  Ufficio gara' if a.cargo and a.cargo['away'] else '‹  Calendario','calendar')
     for i,name in enumerate(NAMES):
         if i in tables(w):btn(70+122*i,123,116,44,name,'gp_view',i,i==view)

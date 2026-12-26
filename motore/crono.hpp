@@ -160,6 +160,21 @@ public:
   }
   return stesso;
  }
+ void climaSessione(int termico,bool piove,const map<int,int>* ruoliIA=nullptr){
+  check(termico>=0&&termico<=100,"Temperatura");
+  for(int id:ids){
+   const auto& a=gara.leggi(id);if(!a.attiva())continue;
+   auto& x=autoD.at(id);
+   auto& k=x.condizioni.value();
+   bool prima=k.piove;
+   k.termico=termico;k.piove=piove;
+   x.scala=k.coeff(pneumatici,x.gomme,circuito.metri,max(1,a.giro),giri);
+   if(prima!=piove&&ruoliIA&&ruoliIA->count(id)&&!inCorsia(id)){
+    int ruolo=ruoliIA->at(id);
+    if(a.giro+ruolo<giri)gara.richiamo(id,ruolo,prima?3:2,piove?3:2);
+   }
+  }
+ }
  int aggiornaMeteo(Meteo& m,int indice,const map<int,int>& ruoli){
   check(!gara.finita(),"Gara conclusa");
   for(int id:ids)if(gara.leggi(id).attiva()){

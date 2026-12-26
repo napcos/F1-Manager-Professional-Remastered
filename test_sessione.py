@@ -15,6 +15,29 @@ with tempfile.TemporaryDirectory() as tmp:
     click('depart');click('arrive')
     import native
     rows=weekend.prepare(a,0)['rows']
+    # Seme della serie climatica di Melbourne con pioggia dal secondo campione.
+    series=native.climate(a.climate,0,2172)
+    weather=(series,0)
+    assert weekend.reading(weather,259459)[0]!=3 and weekend.reading(weather,259460)[0]==3
+    clear=(series[:5]*112,0)
+    def practice(climate):
+        trace=[0]*308
+        trace[197]=3600000
+        trace[198:220]=[500000]*22
+        trace[198]=1000
+        trace[199]=300000
+        native.weekend(a.lap_data,0,0,42,rows,stint=[6,0],monitor=trace,weather=climate)
+        return trace
+    wet=practice(weather)
+    dry=practice(clear)
+    assert wet[2:8]==dry[2:8] and wet[11]>dry[11]
+    assert not weekend.team_status(rows,wet,270000,weather_data=weather)[1][2]
+    assert weekend.team_status(rows,wet,300000,weather_data=weather)[1][2]
+    grid=[r[:] for r in rows]
+    for r in grid:r[18]=98000
+    race=native.weekend(a.lap_data,0,2,42,grid,weather=weather)
+    stops={r[0]:r[3] for r in race}
+    assert any(stops.get(r[1],0)>r[17] for r in grid[2:])
     def simulate(seed,style,start):
         trace=[0]*308
         trace[0]=style

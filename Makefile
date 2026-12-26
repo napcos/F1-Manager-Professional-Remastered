@@ -106,10 +106,10 @@ import-assets: gallery f1man
 	@test -f "$(ISO)" || { echo "Indica la ISO con make ISO=/percorso/F1_PRO.iso"; exit 1; }
 	mkdir -p build/data
 	./f1man "$(ISO)" >build/data/index 2>build/import.log
-	@set -e; for key in roster offices economy finance technical laps cargo calendar; do \
+	@set -e; for key in roster offices economy finance technical laps cargo climate calendar; do \
 	./f1man "$(ISO)" --$$key >build/data/$$key 2>>build/import.log; done
 	./gallery "$(ISO)" --pack >build/data/risorse03.bin 2>build/gallery.log
-	@for key in index roster offices economy finance technical laps cargo calendar risorse03.bin; do test -s build/data/$$key || exit 1; done
+	@for key in index roster offices economy finance technical laps cargo climate calendar risorse03.bin; do test -s build/data/$$key || exit 1; done
 
 check-native: build/test_salario build/test_reparti build/test_garage build/test_stagione build/test_stato322
 	./build/test_salario

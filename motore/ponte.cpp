@@ -339,8 +339,27 @@ extern "C" int danni332(unsigned seed,const int* tipi,int* condizioni) noexcept 
  return colpi;
 }
 
-extern "C" int weekend351(const char* data,int n,int gp,int fase,unsigned seed,
-                           const int* rows,int* out,int* tyres,const int* stint,int* fuel,int* monitor) noexcept {
+extern "C" int clima368(const char* data,int n,int gp,unsigned seed,int* out) noexcept {
+ using namespace officina;
+ if(!data||n!=176||gp<0||gp>=17||!out)return 0;
+ try{
+  Bytes b(2128586,0),d(156496*17,0);
+  b.replace(0x1ee600+0xfc20,108,data,108);
+  d.replace(gp*156496+156476,4,data+108+gp*4,4);
+  Sequenza rng{seed};
+  auto m=Meteo::granPremio(b,d,gp+1,rng);
+  for(int i=0;i<112;i++){
+   int stato=m.aggiorna(i,rng);
+   auto v=m.leggi(i);
+   *out++=stato;*out++=m.aria[i];*out++=v.pista;*out++=v.umidita;
+   *out++=stato==3?v.intensita:0;
+  }
+  return 1;
+ }catch(...){return 0;}
+}
+
+extern "C" int weekend368(const char* data,int n,int gp,int fase,unsigned seed,
+                           const int* rows,int* out,int* tyres,const int* stint,int* fuel,int* monitor,const int* clima,int baseMs) noexcept {
  using namespace officina;
  if(!data||n!=94944||gp<0||gp>=17||fase<0||fase>2||!rows||!out)return -1;
  try {
@@ -361,6 +380,9 @@ extern "C" int weekend351(const char* data,int n,int gp,int fase,unsigned seed,
   Sequenza pericoli{seed^0x372aeb91u};
   // Il programma degli avversari resta stabile fra le uscite della squadra.
   vector<pair<int,int>> passaggi;
+  auto camp=[&](int ms){return Meteo::indice(0x317040+(baseMs+ms)/10);};
+  auto piove=[&](int ms){return clima[5*camp(ms)]==3;};
+  map<int,int> ruoliIA;
   int limite=monitor&&monitor[197]?monitor[197]:7200000;
   constexpr int stride=22;
   for(int j=0;j<24;j++)elenco.push_back({rows[stride*j+1]+1});
@@ -391,6 +413,11 @@ extern "C" int weekend351(const char* data,int n,int gp,int fase,unsigned seed,
     }
     int record=0,prossimo=inizio;
     for(int uscita=0;uscita<partenze && prossimo<limite;uscita++){
+    if(clima){
+     x.condizioni->piove=piove(prossimo);
+     x.condizioni->termico=clima[5*camp(prossimo)+1];
+     if(i>=2)x.gomme=piove(prossimo)?Treno{5,100,0,true}:Treno{row[5]==5?2:row[5],100,0,false};
+    }
     int giri=i<2 && stint?stint[i]:(fase?4:3);
 
     if(!giri){tempi[id]=fase?row[18]:0;continue;}
@@ -419,11 +446,16 @@ extern "C" int weekend351(const char* data,int n,int gp,int fase,unsigned seed,
     if(i<2&&fuel)fuel[2+i]=pp[id].riserva;
     map<int,Dinamica> v;v.emplace(id,x);
     Crono run(singola,c,giri,pp,move(v),gomme,seed);
-    int orologio=prossimo;
+    int orologio=prossimo,campione=clima?camp(prossimo):0;
     int motivo=0;
     double precedente=0,migliore=0;
     int passaggio=0;bool vuoto=false;
     while(!run.stato().finita()&&run.ora()<500000){
+     int ms=prossimo+run.ora()*10;
+     if(clima&&camp(ms)!=campione){
+      campione=camp(ms);
+      run.climaSessione(clima[5*campione+1],piove(ms));
+     }
      run.aggiorna();
      if(run.dati(id).emergenze){vuoto=true;break;}
      double ora=run.dati(id).ultimo;
@@ -441,7 +473,7 @@ extern "C" int weekend351(const char* data,int n,int gp,int fase,unsigned seed,
        unsigned rischio=unsigned(max(0,console[0]));
        unsigned dado=(seed^(id*2654435761u)^(passaggio*2246822519u));
        dado=(dado^(dado>>16))*3266489917u;
-       if(dado%1000000u<rischio*rischio*(row[7]?3u:1u)){motivo=2;lanciato=false;}
+       if(dado%1000000u<rischio*rischio*((clima?piove(ms):bool(row[7]))?3u:1u)){motivo=2;lanciato=false;}
       }
       durata+=perdita;
       if(!console)passaggi.emplace_back(orologio,orologio+durata);
@@ -487,6 +519,14 @@ extern "C" int weekend351(const char* data,int n,int gp,int fase,unsigned seed,
     if(rack)rack[9+rack[20]]=run.dati(id).gomme.condizione;
     }
    }else{
+    if(clima){
+     x.condizioni->termico=clima[5*camp(0)+1];
+     x.condizioni->piove=piove(0);
+     if(i>=2){
+      ruoliIA[id]=1+i%2;
+      x.gomme=piove(0)?Treno{5,100,0,true}:Treno{row[5]==5?2:row[5],100,0,false};
+     }
+    }
     x.rischio.emplace();
     if(i<2&&monitor){
      int stato=clamp(monitor[880+i],0,100);
@@ -527,7 +567,16 @@ extern "C" int weekend351(const char* data,int n,int gp,int fase,unsigned seed,
    return 24;
   }
   Crono corsa(gr,c,laps,piani,move(autoD),gomme,seed);
-  while(!corsa.stato().finita()&&corsa.ora()<4000000)corsa.aggiorna();
+  int campione=clima?camp(0):0;
+  while(!corsa.stato().finita()&&corsa.ora()<4000000){
+   int ms=corsa.ora()*10;
+   if(clima&&camp(ms)!=campione){
+    campione=camp(ms);
+    corsa.climaSessione(clima[5*campione+1],piove(ms),&ruoliIA);
+   }
+   corsa.aggiorna();
+  }
+  if(monitor)monitor[863]=corsa.ora()*10;
   check(corsa.stato().finita(),"GP incompleto");
   auto ordine=corsa.stato().classifica();
   for(auto r:ordine){

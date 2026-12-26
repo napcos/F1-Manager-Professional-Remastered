@@ -348,7 +348,10 @@ def draw(a,W,H):
         w=weekend.entry(a,gp)
         step=weekend.stage(w)
         pair=seats(a)
-        rain=w['rows'][0][7] if w else a.setups.get(str(2*gp),prove.BASE)[5]
+        now=weekend.elapsed(w,step)+c.get('wait_ms',0)
+        if 'live' in c:now+=weekend.progress(a)[0]
+        state,air,track_temp,humidity,_=weekend.reading(weekend.weather(a,gp,w,step),now)
+        rain=state==3
         results=weekend.tables(w)
         last=results[max(results)] if results else []
         def circuit(x,y,width,height):
@@ -357,8 +360,8 @@ def draw(a,W,H):
         if page=='garage_gp':
             text(75,14,a.season.today.strftime('%d.%m.%Y'),10)
             text(75,29,weekend.NAMES[step],10)
-            if step<5:text(563,28,weekend.clock(weekend.LIMITS[step]-weekend.elapsed(w,step)-c.get('wait_ms',0)),11)
-            for x,y,label in ((53,74,'—'),(116,74,'—'),(53,123,'—'),(116,123,'Pioggia' if rain else 'Secco')):
+            if step<5:text(563,28,weekend.clock(weekend.LIMITS[step]-now),11)
+            for x,y,label in ((53,74,f'{air} °C'),(116,74,f'{track_temp} °C'),(53,123,f'{humidity}%'),(116,123,'Pioggia' if rain else 'Secco')):
                 text(x,y,label,10,width=53)
             for i,line in enumerate(last[:8]):
                 text(241,56+11*i,str(i+1)+'  '+a.drivers[line[0]],9,width=119)
@@ -454,9 +457,10 @@ def draw(a,W,H):
         btn(425,432,100,20,'Percorso','route_gp')
         return out
     if page!='tattica_gp':stamp()
-    def conditions(rows,x,y):
-        wet=rows[0][7]
-        text(x,y,'Pista bagnata' if wet else 'Pista asciutta',10,'#89cdff' if wet else 'white')
+    def conditions(climate,now,x,y):
+        state,air,track_temp,humidity,rain=weekend.reading(climate,now)
+        label=('Sereno','Nuvoloso','Pioggia')[state-1]
+        text(x,y,f'{label}  •  {track_temp} °C',10,'#89cdff' if state==3 else 'white')
     icons={}
     def tyre_icon(x,y,wet):
         # Sagoma e battistrada dalla barra inferiore di Tattiche.
@@ -474,10 +478,11 @@ def draw(a,W,H):
     def lights(trace,now):
         w=weekend.entry(a,gp)
         rows=(w or weekend.prepare(a,gp))['rows']
-        conditions(rows,320,415)
+        climate=weekend.weather(a,gp,w,weekend.stage(w))
+        conditions(climate,now,320,415)
         fill(103,434,433,42,dark)
         count=0
-        for j,(team,active,wet) in enumerate(weekend.team_status(rows,trace,now)[1:]):
+        for j,(team,active,wet) in enumerate(weekend.team_status(rows,trace,now,weather_data=climate)[1:]):
             count+=active
             x=108+39*j
             text(x+17,466,a.teams[team][:5],8,width=36)
@@ -535,7 +540,8 @@ def draw(a,W,H):
         now=weekend.elapsed(w,step)+c.get('wait_ms',0)
         rows=(w or weekend.prepare(a,gp))['rows']
         trace=weekend.forecast(a,w,step,rows)
-        conditions(rows,485,50)
+        climate=weekend.weather(a,gp,w,step)
+        conditions(climate,now,485,50)
         import annata
         points=dict(annata.results(a)['drivers'])
         table=weekend.tables(w).get(step,[])
@@ -581,7 +587,7 @@ def draw(a,W,H):
             text(296,157+y,'Danni' if fault else 'Box pronto' if can_start else 'Fermo',9,width=71)
             btn(419,146+y,107,23,'Inizia','start_driver' if can_start else None,i,'#444a49' if can_start else '#242626',12)
             ready_count+=bool(can_start)
-        for j,(team,active,wet) in enumerate(weekend.team_status(rows,trace,now,c.get('sets'))):
+        for j,(team,active,wet) in enumerate(weekend.team_status(rows,trace,now,c.get('sets'),climate)):
             x=117+35*j
             badge=a.skin.badges[team].resize((round(27*u),round(26*u)))
             out.paste(badge,xy(x,301))
@@ -608,12 +614,12 @@ def draw(a,W,H):
     if page=='ufficio_gp':
         w=weekend.entry(a,gp)
         step=weekend.stage(w)
-        rain=w['rows'][0][7] if w else a.setups.get(str(gp*2),prove.BASE)[5]
-        # Il simulatore distingue solo asciutto e pioggia.
-        text(145,84,'—',13)
-        text(209,84,'—',13)
-        text(145,134,'—',13)
-        text(209,134,'Pioggia' if rain else 'Secco',10,width=54)
+        now=weekend.elapsed(w,step)+c.get('wait_ms',0)
+        state,air,track_temp,humidity,_=weekend.reading(weekend.weather(a,gp,w,step),now)
+        text(145,84,f'{air} °C',12)
+        text(209,84,f'{track_temp} °C',12)
+        text(145,134,f'{humidity}%',12)
+        text(209,134,('Sereno','Nuvoloso','Pioggia')[state-1],10,width=54)
         track=ImageOps.contain(a.skin.maps[gp],(round(126*u),round(90*u)),Image.Resampling.LANCZOS)
         out.paste(track,xy(468-track.width/u/2,104-track.height/u/2),track if track.mode=='RGBA' else None)
         if w:
@@ -687,7 +693,8 @@ def draw(a,W,H):
             btn(250,440,140,24,'Garage','boxes')
             w=weekend.entry(a,gp)
             step=weekend.stage(w)
-            remaining=weekend.clock(weekend.LIMITS[step]-weekend.elapsed(w,step)-c.get('wait_ms',0)) if step<5 else 'Pre-gara'
+            now=weekend.elapsed(w,step)+c.get('wait_ms',0)
+            remaining=weekend.clock(weekend.LIMITS[step]-now) if step<5 else 'Pre-gara'
             text(267,383,getattr(a,'box_notice','') or 'Vettura '+'12T'[a.boxcar]+'   •   '+remaining+'   •   Lavori '+str(c.get('service_min',0))+' min',11,gold,320)
             btn(108,397,28,26,'‹','cycle',-1)
             btn(406,397,28,26,'›','cycle',1)
