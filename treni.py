@@ -58,7 +58,9 @@ def run(a,w,phase,key,stint,tank,monitor,climate):
         idx=r['plan'][0]-1
         row[5:7]=[r['types'][idx],r['life'][idx]]
         buffers.append(r['types']+r['life']+r['plan']+[r['wet']]+staff)
-    result=native.weekend(*args,buffers,stint,tank,monitor,climate)
+    import partenza
+    gears=[partenza.gears(a.cargo,car) for car in partenza.seats(a)]
+    result=native.weekend(*args,buffers,stint,tank,monitor,climate,gears)
     history=[]
     for row,r,buf in zip(rows,racks,buffers):
         if not stint[len(history)]:

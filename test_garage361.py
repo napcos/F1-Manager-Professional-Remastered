@@ -41,8 +41,11 @@ with tempfile.TemporaryDirectory() as tmp:
     layout()
     click('route_gp');click('route_gp')
     click('adjust',1);click('adjust',2);click('adjust',5)
+    click('gear',26)
+    assert partenza.gears(a.cargo,0)[0]==27
     click('save_setup');click('default_setup')
     assert a.setups['0'][:3]==[30,30,9]
+    assert partenza.gears(a.cargo,0)==list(partenza.GEARS)
     click('load_setup');click('copy_setup',2)
     click('fuel',1);click('refuel')
     assert a.cargo['loaded']==[4,3]
@@ -53,6 +56,7 @@ with tempfile.TemporaryDirectory() as tmp:
     a.refresh();a.start(0)
     assert a.cargo['saved_setup']['0']==[35,25,10]
     assert partenza.seats(a)==[2,1]
+    assert partenza.gears(a.cargo,2)[0]==27 and partenza.gears(a.cargo,1)[0]==15
     click('gp_run')
     assert a.weekends['0']['rows'][0][2:5]==[40,25,10]
 print('Palette, garage, assetti, muletto, rifornimento e ripresa OK')

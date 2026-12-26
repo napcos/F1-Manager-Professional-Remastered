@@ -24,6 +24,11 @@ def ready(a):
     if a.season.today!=a.season.dates[c['gp']]:return 'In attesa della partenza'
     return ''
 
+GEARS=(15,28,40,52,60)
+
+def gears(c,car):
+    return list(c.get('gears',{}).get(str(car),GEARS))
+
 def restore(a,c):
     a.cargo=None
     if c is None:return
@@ -81,6 +86,12 @@ def restore(a,c):
                 if total+sum(r[2][8+i] for r in runs)>weekend.remaining(w)[i]:raise ValueError('Limite giri')
     state=c.get('live',[1,0,0])
     if type(state)!=list or len(state)!=3 or any(type(v)!=int or not 0<=v<=32 for v in state) or not state[0] or 1 in state[1:]:raise ValueError('Monitor')
+    for key in ('gears','saved_gears'):
+        table=c.get(key,{})
+        if type(table)!=dict or set(table)-{'0','1','2'}:raise ValueError('Cambio')
+        for g in table.values():
+            if (type(g)!=list or len(g)!=5 or any(type(v)!=int or not 1<=v<=65 for v in g)
+                    or g!=sorted(set(g))):raise ValueError('Rapporti')
     saved=c.get('saved_setup',{})
     if type(saved)!=dict or set(saved)-{'0','1','2'}:raise ValueError('Memoria assetto')
     for row in [c.get('reserve_setup',list(prove.BASE[:3])),*saved.values()]:
@@ -222,10 +233,24 @@ def action(a,cmd,n):
     if a.screen=='setup_gp':
         car=a.boxcar
         row=settings(a,car)
-        if cmd=='save_setup':c.setdefault('saved_setup',{})[str(car)]=row[:3]
-        elif cmd=='load_setup' and str(car) in c.get('saved_setup',{}):row[:3]=c['saved_setup'][str(car)]
-        elif cmd=='default_setup':row[:3]=prove.BASE[:3]
-        elif cmd=='copy_setup' and n in range(3) and c['cars'][n]:settings(a,n)[:3]=row[:3]
+        key=str(car)
+        if cmd=='gear' and n in range(325):
+            k,pos=divmod(n,65)
+            g=gears(c,car)
+            g[k]=max(g[k-1]+1 if k else 1,min(pos+1,g[k+1]-1 if k<4 else 65))
+            c.setdefault('gears',{})[key]=g
+        elif cmd=='save_setup':
+            c.setdefault('saved_setup',{})[key]=row[:3]
+            c.setdefault('saved_gears',{})[key]=gears(c,car)
+        elif cmd=='load_setup' and key in c.get('saved_setup',{}):
+            row[:3]=c['saved_setup'][key]
+            c.setdefault('gears',{})[key]=list(c.get('saved_gears',{}).get(key,GEARS))
+        elif cmd=='default_setup':
+            row[:3]=prove.BASE[:3]
+            c.get('gears',{}).pop(key,None)
+        elif cmd=='copy_setup' and n in range(3) and c['cars'][n]:
+            settings(a,n)[:3]=row[:3]
+            c.setdefault('gears',{})[str(n)]=gears(c,car)
         elif cmd=='adjust' and n in range(6):
             k,j=divmod(n,2)
             lo,hi,delta=prove.LIMITS[k]
@@ -404,6 +429,12 @@ def draw(a,W,H):
             if 'parked' not in c and i!=car and c['cars'][i]:btn(457,354+25*i,56,17,'Copia','copy_setup',i,size=9)
         badge=a.skin.badges[a.team].resize((round(31*u),round(25*u)))
         out.paste(badge,xy(598,10))
+        fill(325,145,130,50,dark)
+        for k,value in enumerate(gears(c,car)):
+            y=145+10*k
+            fill(325,y+4,128,2,'#696e70')
+            fill(325+2*(value-1),y+1,2,7,gold)
+            for pos in range(65):hit(325+2*pos,y,2,10,'gear',65*k+pos)
         for k,y in enumerate((76,145,214)):
             for j in range(2):hit(243,y+17+16*j,19,15,'adjust',2*k+1-j)
             text(252,y+9,str(row[k]),10)

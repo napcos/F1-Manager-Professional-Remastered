@@ -358,8 +358,8 @@ extern "C" int clima368(const char* data,int n,int gp,unsigned seed,int* out) no
  }catch(...){return 0;}
 }
 
-extern "C" int weekend368(const char* data,int n,int gp,int fase,unsigned seed,
-                           const int* rows,int* out,int* tyres,const int* stint,int* fuel,int* monitor,const int* clima,int baseMs) noexcept {
+extern "C" int weekend369(const char* data,int n,int gp,int fase,unsigned seed,
+                           const int* rows,int* out,int* tyres,const int* stint,int* fuel,int* monitor,const int* clima,int baseMs,const int* gears) noexcept {
  using namespace officina;
  if(!data||n!=94944||gp<0||gp>=17||fase<0||fase>2||!rows||!out)return -1;
  try {
@@ -393,6 +393,14 @@ extern "C" int weekend368(const char* data,int n,int gp,int fase,unsigned seed,
    check(team>=0&&team<19&&driver>=0&&driver<59,"Iscritto");
 
    auto [x,lettura,massa]=prepara325(b,c,m,f,t,team,driver,row+2,row+8,row+19);
+   if(gears && i<2){
+    array<int,5> cambio{};
+    for(int j=0;j<5;j++){
+     cambio[j]=gears[5*i+j];
+     check(cambio[j]>(j?cambio[j-1]:0) && cambio[j]<=65,"Cambio");
+    }
+    x.corr.fasce=rapporti(cambio);
+   }
    // Per pilota: 10 mescole, 10 condizioni, tre scelte, R disponibili, personale.
    int* rack=tyres && i<2 ? tyres+i*26 : nullptr;
    if(rack){
