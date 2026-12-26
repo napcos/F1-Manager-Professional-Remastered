@@ -549,6 +549,13 @@ extern "C" int weekend371(const char* data,int n,int gp,int fase,unsigned seed,
     }
     x.rischio.emplace();
     if(i<2&&monitor){
+     // 877 attiva il calcolo per giro, 878..879 sono le condizioni dei motori.
+     if(monitor[877]==1){
+      check(monitor[878+i]>=0&&monitor[878+i]<=100,"Condizione motore");
+      x.residuoMotore=monitor[878+i];
+      int durata=durataMiscela(600000,aria); // base provvisoria
+      x.perditaGiro=durata?float(100.L*c.metri/durata):100.f;
+     }
      int stato=clamp(monitor[880+i],0,100);
      // 870..875 sono liberi nella fase gara. La base di usura resta provvisoria.
      int soglia=3+(100-stato)/3;
@@ -601,6 +608,10 @@ extern "C" int weekend371(const char* data,int n,int gp,int fase,unsigned seed,
   auto ordine=corsa.stato().classifica();
   for(auto r:ordine){
    auto& a=corsa.stato().leggi(r.id);auto& x=corsa.dati(r.id);
+   if(monitor&&x.perditaGiro>0){
+    int pilota=r.id==rows[1]+1?0:1;
+    monitor[878+pilota]=int(round(x.residuoMotore));
+   }
    if(monitor&&x.rischio)monitor[882+r.id-1]=x.rischio->ritiro;
    if(x.boxGestito&&tyres){
     int pilota=r.id==rows[1]+1?0:1;

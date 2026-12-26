@@ -44,6 +44,18 @@ with tempfile.TemporaryDirectory() as tmp:
     assert weekend.team_status(rows,wet,300000,weather_data=weather)[1][2]
     grid=[r[:] for r in rows]
     for r in grid:r[18]=98000
+    # Due motori a Melbourne. Il primo esaurisce la durata in due giri.
+    def engines(start,mix):
+        trace=[0]*882
+        trace[877:882]=[1,start,100,100,100]
+        result=native.weekend(a.lap_data,0,2,42,grid,monitor=trace,mix=[mix,34])
+        return trace,{r[0]:r[2] for r in result}
+    first,second=grid[0][1],grid[1][1]
+    trace,completed=engines(100,64)
+    assert completed[first]==2 and trace[882+first]==2000 and trace[878]==0,(completed,trace[877:])
+    assert trace[879]==round(100-100*completed[second]*a.tracks[0][1]/600000)
+    trace,completed=engines(1,34)
+    assert completed[first]==1 and trace[882+first]==2000 and trace[878]==0
     race=native.weekend(a.lap_data,0,2,42,grid,weather=weather)
     stops={r[0]:r[3] for r in race}
     assert any(stops.get(r[1],0)>r[17] for r in grid[2:])

@@ -91,6 +91,11 @@ def race_end(a,w,result,monitor,gp,cars):
         distance=r[2]*a.tracks[gp][1]
         for t in (*TYPES,9):
             k=key(a,car,t)
+            if t==9 and monitor[877]==1:
+                remaining=monitor[878+i]
+                if remaining<100:a.usage[k]=100-remaining
+                if remaining==0:a.wear[k]=0
+                continue
             life=production.warehouse(a)[int(k)-1].durata if k.isdigit() else 0
             life=life or (600000 if t==9 else 1800000)
             if t==9:

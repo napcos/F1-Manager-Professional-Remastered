@@ -47,6 +47,8 @@ struct Dinamica {
  Treno gomme{2,100};
  optional<BoxGestito> boxGestito;
  optional<Corsia> corsia;
+ // La condizione resta frazionaria fra due passaggi sul traguardo.
+ float residuoMotore=100,perditaGiro=0;
  int stileProve=0;
  int massa,scala=1000,tempoBox=0,emergenze=0;
  double arrivo=0,ultimo=0,migliore=0;
@@ -303,6 +305,7 @@ public:
    if(!a.attiva())continue;
    gara.avanza(e.id,e.metri);
    if(a.giro>1){
+    x.residuoMotore=max(0.f,x.residuoMotore-x.perditaGiro);
     double giro=e.istante-x.ultimo;
     if(!x.migliore||giro<x.migliore)x.migliore=giro;
     if(x.condizioni){
@@ -316,6 +319,12 @@ public:
    x.ultimo=e.istante;
    if(a.arrivo){x.arrivo=e.istante;continue;}
    auto& s=x.pista;s.pos=float(a.distanza-a.giro*circuito.metri);
+   // b24ac..b24ec: al passaggio con indicatore zero programma il guasto.
+   if(x.perditaGiro>0 && round(x.residuoMotore)==0 && x.rischio){
+    auto& guasto=x.rischio->guasto;
+    int punto=rng.estrai(1000,circuito.metri-1000);
+    if(guasto.giro!=a.giro || punto<guasto.punto)guasto={a.giro,punto};
+   }
    if(x.ramo708){
     auto& r=*x.rischio;r.penalita=false;
     int soglia=x.ramo708->soglia(x.indice30,x.mediaAli,x.campo14,x.condizioni&&x.condizioni->piove,x.gomme.pioggia);

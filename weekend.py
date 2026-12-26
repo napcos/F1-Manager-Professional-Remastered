@@ -390,10 +390,12 @@ def action(a,cmd,n,preview=False):
         monitor[98*i+1]=min(state[i+1],stint[i])
         if n==5:
             car=partenza.seats(a)[i]
+            monitor[878+i]=sinistri.condition(a,sinistri.key(a,car,9))
             monitor[880+i]=min(sinistri.condition(a,sinistri.key(a,car,t)) for t in (*sinistri.TYPES,9))
     if n==5:
         monitor[870:875]=[row[0] for row in a.crew[15:20]]
         monitor[875:877]=[a.finance.department_data[a.team][0],1]
+        monitor[877]=1
     completed=c.get('pit_runs',[])
     if n==3:
         for i,best,*_ in completed:

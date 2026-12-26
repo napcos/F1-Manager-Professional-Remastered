@@ -31,6 +31,12 @@ with tempfile.TemporaryDirectory() as tmp:
         result[0][2]=1
         sinistri.race_end(a,{'rows':rows},result,[0]*941,0,[0,1])
         assert a.wear['0/9']==0
+    # Lo stato restituito dal cronometro include già i giri completati.
+    with patch.object(a,'usage',{'2/9':20}),patch.object(a,'wear',{}):
+        trace=[0]*941
+        trace[877:880]=[1,73,0]
+        sinistri.race_end(a,{'rows':rows},result,trace,0,[2,1])
+        assert a.usage['2/9']==27 and a.usage['1/9']==100 and a.wear=={'1/9':0}
     def risk(seed):
         x=(seed^((a.pair[0]+1)*2654435761)^(2*2246822519))&0xffffffff
         return (((x^(x>>16))*3266489917)&0xffffffff)%1000000
