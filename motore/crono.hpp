@@ -35,6 +35,13 @@ struct Dinamica {
        const map<int,int>& masse,const map<int,Progetto>& progetti,DatiAuto parametri,int a,int b){
   return assetto(g,daScorte(sc,autoScelta,masse,progetti,parametri),a,b);
  }
+ // Il riferimento è la forza del pilota prima di qualsiasi correzione.
+ void bilancia(int posizione,float riferimento){
+  check(posizione>=0&&posizione<=94,"Freni");
+  campo14=posizione;
+  float scarto=float(30.-posizione*(30./47.));
+  profilo.campo54=float(riferimento*(1.L-scarto*.01f));
+ }
  Profilo profilo{};
  StatoPista pista{};
  Correzioni corr{};
@@ -118,6 +125,9 @@ public:
   gara.via();
  }
  const Gara& stato()const{return gara;}
+ void bilancia(int id,int posizione,float riferimento){
+  autoD.at(id).bilancia(posizione,riferimento);
+ }
  const Dinamica& dati(int id)const{return autoD.at(id);}
  int ora()const{return tempo;}
  bool inCorsia(int id)const{auto& l=autoD.at(id).corsia;return l&&l->dentro();}

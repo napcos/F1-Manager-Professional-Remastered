@@ -220,8 +220,8 @@ def climate(data,gp,seed):
     if not _climate(data,len(data),gp,seed,samples):raise ValueError('Clima circuito')
     return tuple(samples)
 
-_weekend=bind('weekend374',I,S,I,I,I,c.c_uint32,P,P,P,P,P,P,P,I,P,P,P)
-def weekend(data,gp,phase,seed,rows,racks=None,stint=None,fuel=None,monitor=None,weather=None,gears=None,mix=None,brakes=None):
+_weekend=bind('weekend375',I,S,I,I,I,c.c_uint32,P,P,P,P,P,P,P,I,P,P,P,P)
+def weekend(data,gp,phase,seed,rows,racks=None,stint=None,fuel=None,monitor=None,weather=None,gears=None,mix=None,brakes=None,changes=None):
     if len(rows)!=24 or any(len(row) not in (19,22) for row in rows):raise ValueError('Iscritti non validi')
     buf=(I*(24*22))(*(v for row in rows for v in (row if len(row)==22 else [*row,0,0,0])))
     out=(I*(24*7))()
@@ -239,7 +239,19 @@ def weekend(data,gp,phase,seed,rows,racks=None,stint=None,fuel=None,monitor=None
     mixture=(I*2)(*mix) if mix is not None else None
     if brakes is not None and (len(brakes)!=2 or any(type(v)!=int or not 0<=v<=94 for v in brakes)):raise ValueError('Freni')
     balance=(I*2)(*brakes) if brakes is not None else None
-    count=_weekend(data,len(data),gp,phase,seed,buf,out,raw,(I*2)(*stint),tank,console,climate_data,base,ratios,mixture,balance)
+    events=None
+    if changes is not None:
+        if len(changes)!=2 or any(len(seq)>128 for seq in changes):raise ValueError('Ordini freni')
+        flat=[len(seq) for seq in changes]
+        for seq in changes:
+            previous=0
+            for ms,value in seq:
+                if (type(ms)!=int or not previous<ms<=28800000 or
+                        type(value)!=int or not 0<=value<=94):raise ValueError('Ordine freni')
+                flat.extend((ms,value))
+                previous=ms
+        events=(I*len(flat))(*flat)
+    count=_weekend(data,len(data),gp,phase,seed,buf,out,raw,(I*2)(*stint),tank,console,climate_data,base,ratios,mixture,balance,events)
     if monitor is not None:monitor[:]=console[:]
     if fuel is not None:fuel[:]=tank[:]
     if not 1<=count<=24:raise ValueError('Sessione non completata')

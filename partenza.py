@@ -97,6 +97,17 @@ def restore(a,c):
                 if total+sum(r[2][8+i] for r in runs)>weekend.remaining(w)[i]:raise ValueError('Limite giri')
     state=c.get('live',[1,0,0])
     if type(state)!=list or len(state)!=3 or any(type(v)!=int or not 0<=v<=32 for v in state) or not state[0] or 1 in state[1:]:raise ValueError('Monitor')
+    if 'brake_log' in c:
+        log=c['brake_log']
+        if 'live' not in c or type(log)!=list or len(log)!=2:raise ValueError('Registro freni')
+        for seq in log:
+            if type(seq)!=list or len(seq)>129:raise ValueError('Ordini freni')
+            previous=-1
+            for event in seq:
+                if (type(event)!=list or len(event)!=2 or any(type(v)!=int for v in event)
+                        or not previous<event[0]<=28800000 or not 0<=event[1]<=94
+                        or (previous<0 and event[0]!=0)):raise ValueError('Ordine freni')
+                previous=event[0]
     for key in ('brakes','saved_brakes'):
         table=c.get(key,{})
         if (type(table)!=dict or set(table)-{'0','1','2'} or
@@ -606,6 +617,15 @@ def draw(a,W,H):
                 delay=a.samples[242+32*i+lap-1]
                 if delay:text(x+102,276,f'Traffico  +{delay/1000:.3f} s',10,gold)
                 if lap<end and not state[1+i]:btn(x+25,295,155,28,'Garage','recall',i)
+        preview=getattr(a,'brakes_preview',None)
+        values=[brakes(c,car) for car in seats(a)] if preview is None else [preview]*2
+        text(165,337,'Freni squadra',11,gold,107)
+        fill(228,336,188,3,'#696e70')
+        fill(322,330,1,15,'white')
+        for i,value in enumerate(values):
+            fill(228+2*value,329+8*i,3,8,'#ff4538' if not i else gold)
+            text(445+45*i,337,str(value),11,'#ff6558' if not i else gold)
+        for pos in range(95):hit(228+2*pos,326,2,23,'brakes',pos)
         # Il monitor TV è solo una cornice, senza area interattiva.
         fill(267,351,106,22,'#36383a')
         fill(271,354,98,16,'#111315')

@@ -18,6 +18,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert a.screen=='monitor_gp'
     a.render(1280,720)
     assert not any(l<713 and r>567 and t<555 and b>531 for l,t,r,b,_ in a.buttons)
+    before=a.samples[:]
+    click('brakes',65)
+    assert a.samples[2:8]==before[2:8] and a.samples[100:106]==before[100:106]
+    assert a.samples[8:11]!=before[8:11] and a.cargo['brakes']==dict.fromkeys('012',65)
+    click('brakes',47)
+    assert a.samples==before
+    click('brakes',65)
     snapshot=a.samples[:]
     click('recall',0)
     a.refresh();a.start(0)
@@ -76,6 +83,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert weekend.progress(a)==(delay,[0,1])
     click('next_lap')
     assert weekend.progress(a)[0]==min(a.samples[2]+delay,delay+a.samples[103])
+    old=weekend.progress(a)
+    click('brakes',27)
+    assert weekend.progress(a)==old
     saved=weekend.progress(a)
     a.refresh();a.start(0)
     assert weekend.progress(a)==saved and a.samples[880:882]==[delay,0]

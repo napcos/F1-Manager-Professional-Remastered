@@ -62,7 +62,11 @@ def run(a,w,phase,key,stint,tank,monitor,climate):
     gears=[partenza.gears(a.cargo,car) for car in partenza.seats(a)]
     mix=[partenza.mixture(a.cargo,car) for car in partenza.seats(a)]
     brakes=[partenza.brakes(a.cargo,car) for car in partenza.seats(a)]
-    result=native.weekend(*args,buffers,stint,tank,monitor,climate,gears,mix,brakes)
+    history_brakes=a.cargo.get('brake_log',[[],[]])
+    for i,seq in enumerate(history_brakes):
+        if seq:brakes[i]=seq[0][1]
+    result=native.weekend(*args,buffers,stint,tank,monitor,climate,gears,mix,brakes,
+                          [seq[1:] for seq in history_brakes])
     history=[]
     for row,r,buf in zip(rows,racks,buffers):
         if not stint[len(history)]:

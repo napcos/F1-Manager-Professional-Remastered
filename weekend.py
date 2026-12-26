@@ -246,6 +246,7 @@ def service(a,i):
         tank[1-i::2]=[0]*5
         h=hist[i]
         c.setdefault('pit_runs',[]).append([i,best,tank,h['plan'][0],h['before'],h['after']])
+        if 'brake_log' in c:c['brake_log'][i]=[]
         c['parked']=i
         c['live'][1+i]=0
         c['prior_ms']=a.samples[881-i]
@@ -315,6 +316,18 @@ def advance(a,cmd,n):
     c=a.cargo
     state=c['live']
     now,laps=progress(a)
+    if cmd=='brakes' and n in range(95):
+        import partenza
+        log=c.setdefault('brake_log',[[],[]])
+        for i,car in enumerate(partenza.seats(a)):
+            elapsed_ms=now-a.samples[880+i]
+            if not a.targets[i] or elapsed_ms<=0:continue
+            seq=log[i]
+            if not seq:seq.append([0,partenza.brakes(c,car)])
+            if seq[-1][0]==elapsed_ms:seq.pop()
+            if seq[-1][1]!=n:seq.append([elapsed_ms,n])
+        c['brakes']={str(car):n for car in range(3)}
+        return live(a,resume=True)
     if cmd=='pit_setup' and can_service(a,n):return service(a,n)
     if cmd=='start_driver' and can_join(a,n):
         c.pop('solo',None)
@@ -435,6 +448,7 @@ def action(a,cmd,n,preview=False):
     c.pop('stagger',None)
     solo=c.pop('solo',None)
     c.pop('live',None)
+    c.pop('brake_log',None)
     w.pop('waiting',None)
     stint=[min(state[i+1] or v,v) for i,v in enumerate(stint)]
     if 'repeat' in w:

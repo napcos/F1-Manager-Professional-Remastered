@@ -362,8 +362,8 @@ extern "C" int clima368(const char* data,int n,int gp,unsigned seed,int* out) no
  }catch(...){return 0;}
 }
 
-extern "C" int weekend374(const char* data,int n,int gp,int fase,unsigned seed,
-                           const int* rows,int* out,int* tyres,const int* stint,int* fuel,int* monitor,const int* clima,int baseMs,const int* gears,const int* mix,const int* brakes) noexcept {
+extern "C" int weekend375(const char* data,int n,int gp,int fase,unsigned seed,
+                           const int* rows,int* out,int* tyres,const int* stint,int* fuel,int* monitor,const int* clima,int baseMs,const int* gears,const int* mix,const int* brakes,const int* changes) noexcept {
  using namespace officina;
  if(!data||n!=94944||gp<0||gp>=17||fase<0||fase>2||!rows||!out)return -1;
  try {
@@ -405,12 +405,15 @@ extern "C" int weekend374(const char* data,int n,int gp,int fase,unsigned seed,
     }
     x.corr.fasce=rapporti(cambio);
    }
-   if(brakes&&i<2){
-    // F1.EXE 1ca3a..1ca64. Il profilo include già il contributo del pilota.
-    x.campo14=brakes[i];
-    check(x.campo14>=0&&x.campo14<=94,"Freni");
-    float scarto=float(30.-x.campo14*(30./47.));
-    x.profilo.campo54=float(x.profilo.campo54*(1.L-scarto*.01f));
+   float forzaPilota=x.profilo.campo54;
+   if(brakes&&i<2)x.bilancia(brakes[i],forzaPilota);
+   // Due sequenze di coppie (ms dalla partenza, posizione), precedute dai conteggi.
+   int numero=0;
+   const int* eventi=nullptr;
+   if(changes&&i<2&&fase<2){
+    check(changes[0]>=0&&changes[0]<=128&&changes[1]>=0&&changes[1]<=128,"Ordini freni");
+    numero=changes[i];
+    eventi=changes+2+(i?2*changes[0]:0);
    }
    int aria=mix&&i<2?mix[i]:30;
    if(mix&&i<2){
@@ -476,9 +479,17 @@ extern "C" int weekend374(const char* data,int n,int gp,int fase,unsigned seed,
     int orologio=prossimo,campione=clima?camp(prossimo):0;
     int motivo=0;
     double precedente=0,migliore=0;
-    int passaggio=0;bool vuoto=false;
+    int passaggio=0,ordineFreni=0;bool vuoto=false;
     while(!run.stato().finita()&&run.ora()<500000){
      int ms=prossimo+run.ora()*10;
+     // Il primo transito avvia il cronometro. Il tempo esposto include il traffico.
+     if(ordineFreni<numero&&passaggio){
+      int trascorso=orologio-inizio+max(0,int((run.ora()-precedente)*10));
+      while(ordineFreni<numero&&eventi[2*ordineFreni]<=trascorso){
+       run.bilancia(id,eventi[2*ordineFreni+1],forzaPilota);
+       ++ordineFreni;
+      }
+     }
      if(clima&&camp(ms)!=campione){
       campione=camp(ms);
       run.climaSessione(clima[5*campione+1],piove(ms));
