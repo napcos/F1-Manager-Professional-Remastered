@@ -235,7 +235,7 @@ def weekend(data,gp,phase,seed,rows,racks=None,stint=None,fuel=None,monitor=None
     climate_data=(I*560)(*series) if series is not None else None
     if gears is not None and (len(gears)!=2 or any(len(g)!=5 for g in gears)):raise ValueError('Cambio')
     ratios=(I*10)(*(v for g in gears for v in g)) if gears is not None else None
-    if mix is not None and (len(mix)!=2 or any(type(v)!=int or not 1<=v<=65 for v in mix)):raise ValueError('Miscela')
+    if mix is not None and (len(mix)!=2 or any(type(v)!=int or not 0<=v<=64 for v in mix)):raise ValueError('Miscela')
     mixture=(I*2)(*mix) if mix is not None else None
     count=_weekend(data,len(data),gp,phase,seed,buf,out,raw,(I*2)(*stint),tank,console,climate_data,base,ratios,mixture)
     if monitor is not None:monitor[:]=console[:]
@@ -244,6 +244,8 @@ def weekend(data,gp,phase,seed,rows,racks=None,stint=None,fuel=None,monitor=None
     if raw is not None:racks[:]=[raw[:26],raw[26:]]
     width=7 if phase==2 else 3
     return [out[i:i+width] for i in range(0,width*count,width)]
+
+engine_life=bind('durata_miscela372',I,I,I)
 
 _damage=bind('danni332',I,c.c_uint32,P,P)
 def damage(seed,types,values):

@@ -97,7 +97,9 @@ def restore(a,c):
     for key in ('mix','saved_mix'):
         table=c.get(key,{})
         if (type(table)!=dict or set(table)-{'0','1','2'} or
-                any(type(v)!=int or not 1<=v<=65 for v in table.values())):raise ValueError('Miscela')
+                any(type(v)!=int or not 0<=v<=65 for v in table.values())):raise ValueError('Miscela')
+        # La 0.3.71 consentiva anche il valore 65.
+        for car in table:table[car]=min(64,table[car])
     for key in ('gears','saved_gears'):
         table=c.get(key,{})
         if type(table)!=dict or set(table)-{'0','1','2'}:raise ValueError('Cambio')
@@ -247,7 +249,7 @@ def action(a,cmd,n):
         row=settings(a,car)
         key=str(car)
         if cmd=='mix' and n in range(65):
-            c.setdefault('mix',{})[key]=n+1
+            c.setdefault('mix',{})[key]=n
         elif cmd=='gear' and n in range(325):
             c.setdefault('gears',{})[key]=move_gear(gears(c,car),n)
         elif cmd=='save_setup':
@@ -445,7 +447,7 @@ def draw(a,W,H):
         badge=a.skin.badges[a.team].resize((round(31*u),round(25*u)))
         out.paste(badge,xy(598,10))
         value=getattr(a,'mix_preview',None)
-        if value is None:value=mixture(c,car)-1
+        if value is None:value=mixture(c,car)
         fill(325,76,130,50,dark)
         text(390,86,'Miscela',10,gold)
         text(350,115,'Magra',9)

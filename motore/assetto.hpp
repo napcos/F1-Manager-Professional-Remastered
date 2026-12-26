@@ -1,6 +1,18 @@
 #pragma once
 #include "pista.hpp"
 namespace officina {
+// F1.EXE b25e9..b2702, coefficienti in DS 494c..4994.
+// Durata utile in metri, prima delle correzioni del banco motore.
+inline int durataMiscela(int metri,int m){
+ if(metri<=0||metri>2147483397||m<0||m>64)return -1;
+ double k=m<=6 ? m*.0083 :
+          m<=20 ? .05+(m-7)*.0346 :
+          m<=33 ? .5+(m-21)*.04166 :
+          m<=46 ? 1.-(m-34)*.04166 :
+          m<=60 ? .5-(m-47)*.0346 :
+                  .05-(m-61)*.0125;
+ return int(float(float(metri)*k));
+}
 inline array<int,4> rapporti(array<int,5> valori,int riduzione=0){
  array<int,4> n{};
  for(int x:valori){
@@ -15,7 +27,7 @@ inline array<int,4> rapporti(array<int,5> valori,int riduzione=0){
 }
 // F1.EXE b1639..b16f1, dopo la distribuzione dei rapporti.
 inline void miscela(array<int,4>& fasce,int valore){
- check(valore>=1&&valore<=65,"Miscela");
+ check(valore>=0&&valore<=64,"Miscela");
  const int fattori[]={900+3*valore,950+2*valore,1050-2*valore,1100-3*valore};
  for(int i=0;i<4;i++)fasce[i]=fasce[i]*fattori[i]/1000;
 }

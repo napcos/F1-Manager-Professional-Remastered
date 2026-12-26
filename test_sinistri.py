@@ -14,6 +14,23 @@ with tempfile.TemporaryDirectory() as tmp:
     import native
     rows=weekend.prepare(a,0)['rows']
     import partenza,sinistri,production
+    limits={0:0,6:29880,7:30000,20:299880,21:300000,33:599952,34:600000,
+            46:300048,47:300000,60:30120,61:30000,64:7500,65:-1}
+    for mix,expected in limits.items():assert native.engine_life(600000,mix)==expected
+    from copy import deepcopy
+    from unittest.mock import patch
+    cargo=deepcopy(a.cargo)
+    cargo['mix']={'0':0,'1':34,'2':64}
+    with patch.object(a,'cargo',cargo),patch.object(a,'usage',{}),patch.object(a,'wear',{}):
+        result=[[r[1],0,2] for r in rows[:2]]
+        sinistri.race_end(a,{'rows':rows},result,[0]*941,0,[2,1])
+        assert a.wear=={'2/9':0} and 0<a.usage['1/9']<100 and '0/9' not in a.usage
+        result[0][2]=0
+        sinistri.race_end(a,{'rows':rows},result,[0]*941,0,[0,1])
+        assert '0/9' not in a.usage
+        result[0][2]=1
+        sinistri.race_end(a,{'rows':rows},result,[0]*941,0,[0,1])
+        assert a.wear['0/9']==0
     def risk(seed):
         x=(seed^((a.pair[0]+1)*2654435761)^(2*2246822519))&0xffffffff
         return (((x^(x>>16))*3266489917)&0xffffffff)%1000000

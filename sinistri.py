@@ -81,6 +81,7 @@ def condition(a,k):
     return a.wear.get(k,100-a.usage.get(k,0))
 
 def race_end(a,w,result,monitor,gp,cars):
+    from partenza import mixture
     codes={str(r[0]):monitor[882+r[0]] for r in result if monitor[882+r[0]]}
     w['retired']=codes
     for i,car in enumerate(cars):
@@ -92,8 +93,11 @@ def race_end(a,w,result,monitor,gp,cars):
             k=key(a,car,t)
             life=production.warehouse(a)[int(k)-1].durata if k.isdigit() else 0
             life=life or (600000 if t==9 else 1800000)
+            if t==9:
+                life=native.engine_life(life,mixture(a.cargo,car))
+                if life<0:raise ValueError("Durata motore")
             if distance:
-                a.usage[k]=min(100,a.usage.get(k,0)+max(1,round(100*distance/life)))
+                a.usage[k]=min(100,a.usage.get(k,0)+(max(1,round(100*distance/life)) if life else 100))
                 if a.usage[k]==100:a.wear[k]=0
         if codes.get(str(driver))==3000:crash(a,car,a.seed+gp*101+50+i)
         if codes.get(str(driver))==2000:a.wear[key(a,car,9)]=0

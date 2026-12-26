@@ -323,6 +323,10 @@ extern "C" int prova351(const char* data,int n,int team,int driver,int gp,
 }
 
 // Riga: squadra, pilota, 6 regolazioni, 9 punteggi, soste, tempo qualifica in ms.
+extern "C" int durata_miscela372(int metri,int valore) noexcept {
+ return officina::durataMiscela(metri,valore);
+}
+
 extern "C" int danni332(unsigned seed,const int* tipi,int* condizioni) noexcept {
  using namespace officina;
  if(!tipi||!condizioni)return -1;

@@ -68,7 +68,11 @@ with tempfile.TemporaryDirectory() as tmp:
     assert partenza.gears(a.cargo,0)==[6,28,40,52,60]
     print('drag OK')
     click('gear',26)
-    click('mix',44)
+    click('mix',0)
+    assert partenza.mixture(a.cargo,0)==0
+    click('mix',64)
+    assert partenza.mixture(a.cargo,0)==64
+    click('mix',45)
     assert partenza.gears(a.cargo,0)[0]==27
     click('save_setup');click('default_setup')
     assert a.setups['0'][:3]==[30,30,9]
@@ -81,7 +85,10 @@ with tempfile.TemporaryDirectory() as tmp:
     click('service_gp');click('boxcar',2);click('assign',0)
     assert a.setups['0'][:3]==[40,25,10]
     assert partenza.settings(a,0)[:3]==[35,25,10]
+    a.cargo['mix']['0']=a.cargo['saved_mix']['0']=65
+    a.store()
     a.refresh();a.start(0)
+    assert a.cargo['mix']['0']==a.cargo['saved_mix']['0']==64
     assert a.cargo['saved_setup']['0']==[35,25,10]
     assert partenza.seats(a)==[2,1]
     assert partenza.mixture(a.cargo,2)==45 and partenza.mixture(a.cargo,1)==30
