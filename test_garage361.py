@@ -51,6 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
     a.gear_preview=129
     a.render(1280,720)
     assert partenza.gears(a.cargo,0)==list(partenza.GEARS)
+    assert partenza.mixture(a.cargo,0)==30
     a.gear_preview=None
     import os
     os.environ.update(SDL_VIDEODRIVER="dummy",SDL_VIDEO_DRIVER="dummy")
@@ -67,10 +68,12 @@ with tempfile.TemporaryDirectory() as tmp:
     assert partenza.gears(a.cargo,0)==[6,28,40,52,60]
     print('drag OK')
     click('gear',26)
+    click('mix',44)
     assert partenza.gears(a.cargo,0)[0]==27
     click('save_setup');click('default_setup')
     assert a.setups['0'][:3]==[30,30,9]
     assert partenza.gears(a.cargo,0)==list(partenza.GEARS)
+    assert partenza.mixture(a.cargo,0)==30
     click('load_setup');click('copy_setup',2)
     click('fuel',1);click('refuel')
     assert a.cargo['loaded']==[4,3]
@@ -81,6 +84,7 @@ with tempfile.TemporaryDirectory() as tmp:
     a.refresh();a.start(0)
     assert a.cargo['saved_setup']['0']==[35,25,10]
     assert partenza.seats(a)==[2,1]
+    assert partenza.mixture(a.cargo,2)==45 and partenza.mixture(a.cargo,1)==30
     assert partenza.gears(a.cargo,2)[0]==27 and partenza.gears(a.cargo,1)[0]==15
     click('gp_run')
     assert a.weekends['0']['rows'][0][2:5]==[40,25,10]

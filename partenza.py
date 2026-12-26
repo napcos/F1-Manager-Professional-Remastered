@@ -26,6 +26,9 @@ def ready(a):
 
 GEARS=(15,28,40,52,60)
 
+def mixture(c,car):
+    return c.get('mix',{}).get(str(car),30)
+
 def gears(c,car):
     return list(c.get('gears',{}).get(str(car),GEARS))
 
@@ -91,6 +94,10 @@ def restore(a,c):
                 if total+sum(r[2][8+i] for r in runs)>weekend.remaining(w)[i]:raise ValueError('Limite giri')
     state=c.get('live',[1,0,0])
     if type(state)!=list or len(state)!=3 or any(type(v)!=int or not 0<=v<=32 for v in state) or not state[0] or 1 in state[1:]:raise ValueError('Monitor')
+    for key in ('mix','saved_mix'):
+        table=c.get(key,{})
+        if (type(table)!=dict or set(table)-{'0','1','2'} or
+                any(type(v)!=int or not 1<=v<=65 for v in table.values())):raise ValueError('Miscela')
     for key in ('gears','saved_gears'):
         table=c.get(key,{})
         if type(table)!=dict or set(table)-{'0','1','2'}:raise ValueError('Cambio')
@@ -239,20 +246,26 @@ def action(a,cmd,n):
         car=a.boxcar
         row=settings(a,car)
         key=str(car)
-        if cmd=='gear' and n in range(325):
+        if cmd=='mix' and n in range(65):
+            c.setdefault('mix',{})[key]=n+1
+        elif cmd=='gear' and n in range(325):
             c.setdefault('gears',{})[key]=move_gear(gears(c,car),n)
         elif cmd=='save_setup':
             c.setdefault('saved_setup',{})[key]=row[:3]
             c.setdefault('saved_gears',{})[key]=gears(c,car)
+            c.setdefault('saved_mix',{})[key]=mixture(c,car)
         elif cmd=='load_setup' and key in c.get('saved_setup',{}):
             row[:3]=c['saved_setup'][key]
             c.setdefault('gears',{})[key]=list(c.get('saved_gears',{}).get(key,GEARS))
+            c.setdefault('mix',{})[key]=c.get('saved_mix',{}).get(key,30)
         elif cmd=='default_setup':
             row[:3]=prove.BASE[:3]
             c.get('gears',{}).pop(key,None)
+            c.get('mix',{}).pop(key,None)
         elif cmd=='copy_setup' and n in range(3) and c['cars'][n]:
             settings(a,n)[:3]=row[:3]
             c.setdefault('gears',{})[str(n)]=gears(c,car)
+            c.setdefault('mix',{})[str(n)]=mixture(c,car)
         elif cmd=='adjust' and n in range(6):
             k,j=divmod(n,2)
             lo,hi,delta=prove.LIMITS[k]
@@ -431,6 +444,15 @@ def draw(a,W,H):
             if 'parked' not in c and i!=car and c['cars'][i]:btn(457,354+25*i,56,17,'Copia','copy_setup',i,size=9)
         badge=a.skin.badges[a.team].resize((round(31*u),round(25*u)))
         out.paste(badge,xy(598,10))
+        value=getattr(a,'mix_preview',None)
+        if value is None:value=mixture(c,car)-1
+        fill(325,76,130,50,dark)
+        text(390,86,'Miscela',10,gold)
+        text(350,115,'Magra',9)
+        text(430,115,'Ricca',9)
+        fill(325,99,128,3,'#696e70')
+        fill(325+2*value,94,2,12,gold)
+        for pos in range(65):hit(325+2*pos,76,2,50,'mix',pos)
         fill(325,145,130,50,dark)
         ratios=gears(c,car)
         preview=getattr(a,'gear_preview',None)

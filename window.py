@@ -3,11 +3,11 @@ import ctypes as C
 import os
 import time
 
-def gear_position(buttons,selected,x):
+def gear_position(buttons,selected,x,control='gear'):
     # Mantieni il rapporto selezionato anche se il mouse cambia riga.
     start=selected//65*65
     for _,_,right,_,(cmd,n) in buttons:
-        if cmd=='gear' and start<=n<start+65 and x<right:return n
+        if cmd==control and start<=n<start+65 and x<right:return n
     return start+64
 
 def run(view,width,height,once=False):
@@ -125,15 +125,17 @@ def run(view,width,height,once=False):
                 cmd=None
                 if drag is not None:
                     if typ==native.MOTION:
-                        pos=gear_position(view.buttons,drag,event.x)
-                        if view.gear_preview!=pos:
-                            view.gear_preview=pos
+                        pos=gear_position(view.buttons,drag[1],event.x,drag[0])
+                        if getattr(view,preview)!=pos:
+                            setattr(view,preview,pos)
                             dirty=True
                     elif typ==native.UP and event.code==1:
-                        cmd=('gear',gear_position(view.buttons,drag,event.x))
-                        drag=view.gear_preview=None
+                        cmd=(drag[0],gear_position(view.buttons,drag[1],event.x,drag[0]))
+                        setattr(view,preview,None)
+                        drag=None
                     elif typ in (native.KEY,native.BLUR,native.DOWN,native.REFRESH):
-                        drag=view.gear_preview=None
+                        setattr(view,preview,None)
+                        drag=None
                         dirty=True
                 if typ==native.QUIT:
                     if not editor or view.can_exit():return
@@ -183,8 +185,10 @@ def run(view,width,height,once=False):
                         if in_office() and not view.desk.dialog and not view.desk.shortcuts and (op is None or view.desk.hit(x,y)):
                             pressed=(op,time.monotonic()+.28)
                         elif view.clean:cmd=('clean',0)
-                        elif career and op and op[0]=='gear':
-                            drag=view.gear_preview=op[1]
+                        elif career and op and op[0] in ('gear','mix'):
+                            drag=op
+                            preview=op[0]+'_preview'
+                            setattr(view,preview,op[1])
                             dirty=True
                         else:cmd=op
                 elif typ==native.UP and pressed and event.code==1:

@@ -13,6 +13,12 @@ inline array<int,4> rapporti(array<int,5> valori,int riduzione=0){
  for(int i=0;i<4;i++)n[i]=tab[i][n[i]]-riduzione;
  return n;
 }
+// F1.EXE b1639..b16f1, dopo la distribuzione dei rapporti.
+inline void miscela(array<int,4>& fasce,int valore){
+ check(valore>=1&&valore<=65,"Miscela");
+ const int fattori[]={900+3*valore,950+2*valore,1050-2*valore,1100-3*valore};
+ for(int i=0;i<4;i++)fasce[i]=fasce[i]*fattori[i]/1000;
+}
 struct Treno {int tipo,condizione,metri=0;bool pioggia=false;};
 struct Esito {int fascia,durata,perdita,correttivo;bool inadatto;};
 class Pneumatici {

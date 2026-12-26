@@ -20,13 +20,13 @@ with tempfile.TemporaryDirectory() as tmp:
     weather=(series,0)
     assert weekend.reading(weather,259459)[0]!=3 and weekend.reading(weather,259460)[0]==3
     clear=(series[:5]*112,0)
-    def practice(climate,gears=None):
+    def practice(climate,gears=None,mix=None,fuel=None):
         trace=[0]*308
         trace[197]=3600000
         trace[198:220]=[500000]*22
         trace[198]=1000
         trace[199]=300000
-        native.weekend(a.lap_data,0,0,42,rows,stint=[6,0],monitor=trace,weather=climate,gears=gears)
+        native.weekend(a.lap_data,0,0,42,rows,stint=[6,0],monitor=trace,weather=climate,gears=gears,mix=mix,fuel=fuel)
         return trace
     wet=practice(weather)
     dry=practice(clear)
@@ -34,6 +34,11 @@ with tempfile.TemporaryDirectory() as tmp:
     short=[5,8,11,14,16]
     assert practice(clear,[default,short])==dry
     assert practice(clear,[short,default])[2:8]!=dry[2:8]
+    lean,rich=[6,0],[6,0]
+    slow=practice(clear,mix=[10,30],fuel=lean)
+    fast=practice(clear,mix=[50,30],fuel=rich)
+    assert slow[2:8]!=fast[2:8] and lean[2]<rich[2],(lean,rich)
+    assert rich[2]-rich[4]>lean[2]-lean[4]
     assert wet[2:8]==dry[2:8] and wet[11]>dry[11]
     assert not weekend.team_status(rows,wet,270000,weather_data=weather)[1][2]
     assert weekend.team_status(rows,wet,300000,weather_data=weather)[1][2]

@@ -358,8 +358,8 @@ extern "C" int clima368(const char* data,int n,int gp,unsigned seed,int* out) no
  }catch(...){return 0;}
 }
 
-extern "C" int weekend369(const char* data,int n,int gp,int fase,unsigned seed,
-                           const int* rows,int* out,int* tyres,const int* stint,int* fuel,int* monitor,const int* clima,int baseMs,const int* gears) noexcept {
+extern "C" int weekend371(const char* data,int n,int gp,int fase,unsigned seed,
+                           const int* rows,int* out,int* tyres,const int* stint,int* fuel,int* monitor,const int* clima,int baseMs,const int* gears,const int* mix) noexcept {
  using namespace officina;
  if(!data||n!=94944||gp<0||gp>=17||fase<0||fase>2||!rows||!out)return -1;
  try {
@@ -401,6 +401,14 @@ extern "C" int weekend369(const char* data,int n,int gp,int fase,unsigned seed,
     }
     x.corr.fasce=rapporti(cambio);
    }
+   int aria=mix&&i<2?mix[i]:30;
+   if(mix&&i<2){
+    miscela(x.corr.fasce,aria);
+    if(fase==2){
+     int dato=int(max(0.f,float(x.datoPilota*.01*43)));
+     x.corr.consumo=Comandi::dose(dato,aria,0);
+    }
+   }
    // Per pilota: 10 mescole, 10 condizioni, tre scelte, R disponibili, personale.
    int* rack=tyres && i<2 ? tyres+i*26 : nullptr;
    if(rack){
@@ -435,7 +443,7 @@ extern "C" int weekend369(const char* data,int n,int gp,int fase,unsigned seed,
     check(fine>=2&&fine<=giri,"Richiamo");
     {
      check(!console||(console[0]>=-100&&console[0]<=100),"Stile");
-     Comandi ordine;ordine.stile=console?console[0]:0;
+     Comandi ordine;ordine.campo38=aria;ordine.stile=console?console[0]:0;
      x.stileProve=ordine.curva(0);
      x.corr.consumo=ordine.consumo(x.datoPilota,0);
     }

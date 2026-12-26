@@ -65,6 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
     else:raise AssertionError('Cambio mescola')
     # Con i profili 1997 la prima vettura si ritira prima della prima sosta.
     checkpoint=a.path.read_bytes()
+    a.seed=2045
     click('calendar');click('gp_run',5)
     resume()
     retired=a.weekends['0']
