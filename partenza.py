@@ -29,6 +29,11 @@ GEARS=(15,28,40,52,60)
 def gears(c,car):
     return list(c.get('gears',{}).get(str(car),GEARS))
 
+def move_gear(g,n):
+    k,pos=divmod(n,65)
+    g[k]=max(g[k-1]+1 if k else 1,min(pos+1,g[k+1]-1 if k<4 else 65))
+    return g
+
 def restore(a,c):
     a.cargo=None
     if c is None:return
@@ -235,10 +240,7 @@ def action(a,cmd,n):
         row=settings(a,car)
         key=str(car)
         if cmd=='gear' and n in range(325):
-            k,pos=divmod(n,65)
-            g=gears(c,car)
-            g[k]=max(g[k-1]+1 if k else 1,min(pos+1,g[k+1]-1 if k<4 else 65))
-            c.setdefault('gears',{})[key]=g
+            c.setdefault('gears',{})[key]=move_gear(gears(c,car),n)
         elif cmd=='save_setup':
             c.setdefault('saved_setup',{})[key]=row[:3]
             c.setdefault('saved_gears',{})[key]=gears(c,car)
@@ -430,7 +432,10 @@ def draw(a,W,H):
         badge=a.skin.badges[a.team].resize((round(31*u),round(25*u)))
         out.paste(badge,xy(598,10))
         fill(325,145,130,50,dark)
-        for k,value in enumerate(gears(c,car)):
+        ratios=gears(c,car)
+        preview=getattr(a,'gear_preview',None)
+        if preview is not None:move_gear(ratios,preview)
+        for k,value in enumerate(ratios):
             y=145+10*k
             fill(325,y+4,128,2,'#696e70')
             fill(325+2*(value-1),y+1,2,7,gold)

@@ -3,6 +3,13 @@ import ctypes as C
 import os
 import time
 
+def gear_position(buttons,selected,x):
+    # Mantieni il rapporto selezionato anche se il mouse cambia riga.
+    start=selected//65*65
+    for _,_,right,_,(cmd,n) in buttons:
+        if cmd=='gear' and start<=n<start+65 and x<right:return n
+    return start+64
+
 def run(view,width,height,once=False):
     import native
     versions=[native.version]
@@ -45,6 +52,7 @@ def run(view,width,height,once=False):
     getsize=fn('GetWindowSize',B if new else None,P,P,P)
     full=fn('SetWindowFullscreen',status,P,B if new else I)
     pressed=None
+    drag=None
     def in_office():
         return hasattr(view,'at_desk') and view.at_desk()
     def pointer():
@@ -115,6 +123,18 @@ def run(view,width,height,once=False):
             while True:
                 typ=event.kind
                 cmd=None
+                if drag is not None:
+                    if typ==native.MOTION:
+                        pos=gear_position(view.buttons,drag,event.x)
+                        if view.gear_preview!=pos:
+                            view.gear_preview=pos
+                            dirty=True
+                    elif typ==native.UP and event.code==1:
+                        cmd=('gear',gear_position(view.buttons,drag,event.x))
+                        drag=view.gear_preview=None
+                    elif typ in (native.KEY,native.BLUR,native.DOWN,native.REFRESH):
+                        drag=view.gear_preview=None
+                        dirty=True
                 if typ==native.QUIT:
                     if not editor or view.can_exit():return
                     dirty=True
@@ -163,6 +183,9 @@ def run(view,width,height,once=False):
                         if in_office() and not view.desk.dialog and not view.desk.shortcuts and (op is None or view.desk.hit(x,y)):
                             pressed=(op,time.monotonic()+.28)
                         elif view.clean:cmd=('clean',0)
+                        elif career and op and op[0]=='gear':
+                            drag=view.gear_preview=op[1]
+                            dirty=True
                         else:cmd=op
                 elif typ==native.UP and pressed and event.code==1:
                     if in_office():

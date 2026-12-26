@@ -41,6 +41,31 @@ with tempfile.TemporaryDirectory() as tmp:
     layout()
     click('route_gp');click('route_gp')
     click('adjust',1);click('adjust',2);click('adjust',5)
+    from window import gear_position
+    for width,height in ((640,480),(1280,720),(1920,1080)):
+        a.render(width,height)
+        assert gear_position(a.buttons,70,-1)==65
+        assert gear_position(a.buttons,70,width)==129
+        for left,_,right,_,op in a.buttons:
+            if op[0]=='gear':assert gear_position(a.buttons,op[1],(left+right)/2)==op[1]
+    a.gear_preview=129
+    a.render(1280,720)
+    assert partenza.gears(a.cargo,0)==list(partenza.GEARS)
+    a.gear_preview=None
+    import os
+    os.environ.update(SDL_VIDEODRIVER="dummy",SDL_VIDEO_DRIVER="dummy")
+    import native,window,effects
+    from unittest.mock import patch
+    events=iter([(native.DOWN,353,149),(native.MOTION,340,181),(native.UP,335,180),
+                 (native.DOWN,355,149),(native.BLUR,0,0),(native.UP,360,149),(native.QUIT,0,0)])
+    def read(e,t):
+        e.kind,e.x,e.y=next(events)
+        e.code=1
+        return True
+    with patch.object(native,'read',read),patch.object(effects,'Cursors'):
+        window.run(a,640,480)
+    assert partenza.gears(a.cargo,0)==[6,28,40,52,60]
+    print('drag OK')
     click('gear',26)
     assert partenza.gears(a.cargo,0)[0]==27
     click('save_setup');click('default_setup')
